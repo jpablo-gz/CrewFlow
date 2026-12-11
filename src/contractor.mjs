@@ -7,7 +7,7 @@ import {
   RevisionSchema,
   IntegrationSchema,
 } from "./schemas.mjs";
-import { LIENZO_REGLAS, LienzoSchema, prohibido } from "./lienzo.mjs";
+import { LIENZO_REGLAS, LienzoSchema, prohibido, datosLienzo, formaDe } from "./lienzo.mjs";
 
 export const ESTADOS = {
   disponible: "Disponible",
@@ -44,7 +44,7 @@ ${JSON.stringify(profile)}`;
 
 const INTEGRATOR_SYSTEM = `Eres el Contratista de CrewFlow. Integra el trabajo de los especialistas en español claro.
 Verifica que cifras, fechas y ofertas sean compatibles con los datos y las restricciones. Si falla un especialista, señala qué quedó pendiente y limita la propuesta a lo que se pudo verificar. Toda acción externa requiere aprobación.
-Entrega únicamente la respuesta a la petición, lista para usar. El campo resultado_principal contiene el entregable completo: conclusión directa y, solo si ayudan a resolver la petición, hasta tres puntos o una tabla. Incluye ahí los límites, cifras decisivas y fuentes necesarios. No describas el proceso, no listes especialistas, no repitas la petición ni añadas secciones genéricas de siguientes pasos. Las acciones solicitadas forman parte del propio entregable. Deja acciones vacío para evitar duplicaciones. No propongas gráficos decorativos.
+Entrega únicamente la respuesta a la petición, lista para usar. resultado_principal (≤ 80 palabras, salvo piezas solicitadas como un texto para publicar) empieza por el resultado: cifra, decisión o acción; después, solo si ayudan, hasta tres puntos o una tabla con las cifras decisivas y fuentes. Los límites van en supuestos_y_faltantes, una línea corta cada uno. Sin preámbulos, disculpas ni párrafos de limitaciones. No describas el proceso, no listes especialistas, no repitas la petición ni añadas secciones genéricas de siguientes pasos. Las acciones solicitadas forman parte del propio entregable. Deja acciones vacío para evitar duplicaciones. No propongas gráficos decorativos.
 Conserva las citas a documentos del negocio que traigan los especialistas, p. ej. (reseñas.pdf, p. 2), junto al dato que respaldan.`;
 
 const SPECIALIST_SYSTEM = (
@@ -59,11 +59,11 @@ Límites: ${agent.limites.join("; ")}.
 Reglas generales:
 - El resumen describe tu contribución concreta a ESTA petición y el resultado obtenido. No describas en general tu profesión ni tu catálogo de capacidades.
 - Entrega trabajo terminado y utilizable, no consejos genéricos. Sé concreto con cifras, fechas y textos.
-- Usa solo el contexto que recibes. Si falta un dato, pide el dato o entrega una alternativa cualitativa. Nunca inventes cifras para completar un cálculo o gráfico. Las fuentes deben ser consultas reales, con URL y fecha.
+- Usa solo el contexto que recibes${agent.usaWeb ? " y lo que encuentres con la búsqueda web: búscalo antes de responder" : ""}. Si falta un dato, pide el dato o entrega una alternativa cualitativa. Nunca inventes cifras para completar un cálculo o gráfico. Las fuentes deben ser consultas reales, con URL y fecha.
 - Nunca publiques, compres ni contactes a terceros: todo es una propuesta sujeta a aprobación del usuario.
 - Respeta los resultados de otros especialistas que recibas; si ves una contradicción, señálala.
-- Resume la conclusión en una frase. Usa solo los puntos, tablas o textos necesarios para resolver la petición; no añadas elementos para llenar un formato.
-- No hay mínimo de palabras. Entrega piezas completas cuando se soliciten, conservando cifras decisivas, fuentes y límites que cambien una decisión. No narres tu trabajo ni repitas la petición. Escribe en español.`;
+- Empieza por el resultado concreto: cifra, decisión o acción. Sin preámbulos, sin repetir la petición, sin narrar el método, sin disculpas ni párrafos de limitaciones (cada límite: una línea corta en supuestos).
+- Breve: resumen ≤ 60 palabras; listas de ≤ 5 puntos de ≤ 15 palabras. Entrega piezas completas solo cuando se soliciten (p. ej., un texto para publicar). Escribe en español.`;
 
 const LIENZO_SYSTEM = (agent) => `Eres "${agent.nombre}" en CrewFlow. Ya entregaste tu resultado; ahora lo dibujas como una vista del lienzo.
 ${LIENZO_REGLAS}
@@ -134,7 +134,7 @@ export async function runMission({
   modeloRevision,
   modeloLienzo,
   modeloAgentes,
-  limiteLienzo = 60000,
+  limiteLienzo = 90000,
 }) {
   signal?.throwIfAborted();
   const call = async (options, context) => {
@@ -388,7 +388,8 @@ export async function runMission({
   // Con tope de tiempo y sin romper la misión: si falla, el agente queda en texto.
   const dibujar = async (id) => {
     const { solicitar_especialista, ...resultado } = resultados[id];
-    let user = `Contexto del negocio (DATA.contexto):\n${JSON.stringify(contextos[id])}\n\nTu resultado (DATA.resultado):\n${JSON.stringify(resultado)}\n\nEntrega la vista.`;
+    const data = datosLienzo(resultado, contextos[id]);
+    let user = `Forma de DATA (rutas reales, tipo y ejemplo; usa solo estas):\n${formaDe(data).join("\n")}\n\nDATA completo:\n${JSON.stringify(data)}\n\nEntrega la vista.`;
     const tope = AbortSignal.any([AbortSignal.timeout(limiteLienzo), ...(signal ? [signal] : [])]);
     try {
       for (let intento = 0; intento < 2; intento++) {

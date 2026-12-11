@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DeliverableSchema, IntegrationSchema, PlanSchema } from "../src/schemas.mjs";
-import { repairInput, repairLienzo, HTML_MAX, prohibido, LienzoSchema } from "../src/lienzo.mjs";
+import { repairInput, repairLienzo, HTML_MAX, prohibido, LienzoSchema, LIENZO_REGLAS, formaDe, kpisDe, seriesDe } from "../src/lienzo.mjs";
 import { demoLienzos } from "../src/demo-content.mjs";
 import { emptyBusiness } from "../src/business.mjs";
 import { runMission } from "../src/contractor.mjs";
@@ -52,10 +52,14 @@ test("la demo entrega lienzos que leen sus cifras de DATA", async () => {
   const out = await runMission({ need: "Quiero vender más: revisa mis márgenes y el pronóstico de demanda", profile,
     llm, emit: (type, data) => events.push([type, data]) });
   const fin = out.resultados.analista_financiero;
-  assert.ok(fin.lienzo.html.includes("DATA.contexto"));
+  assert.ok(fin.lienzo.html.includes("DATA") && !/Sin dato/.test(fin.lienzo.html));
   assert.ok(!fin.lienzo.html.includes(String(profile.productos[0].precio)));
   const data = lienzoData(fin);
   assert.ok(data.contexto.calculos.economia_por_producto.length);
+  assert.ok(data.series.contribucion_por_producto.length && data.kpis.margen_ponderado.value > 0);
+  const pred = lienzoData(out.resultados.prediccion_demanda);
+  assert.equal(pred.series.ventas_por_semana.length, Math.min(12, profile.historial_semanal.length));
+  assert.equal(pred.kpis.unidades_ultima_semana.value, profile.historial_semanal.at(-1).unidades);
   assert.equal(data.resultado.lienzo, undefined);
   assert.ok(out.resultados.prediccion_demanda.lienzo.contexto.pronostico);
   // El integrador no recibe el html; la interfaz sí, con su contexto.
@@ -152,4 +156,27 @@ test("si una vista falla o se pasa del tiempo, la misión sigue", async () => {
   assert.ok(Date.now() - inicio < 1000);
   assert.equal(lento.lienzos.length, 0);
   assert.equal(lento.out.final.titulo, "t");
+});
+
+test("DATA trae kpis y series reales, omite lo que falta y el modelo recibe su forma", async () => {
+  const contexto = { moneda: "MXN", historial_semanal: [{ semana: "S1", ventas: 100, unidades: 10 }, { semana: "S2", ventas: 120, unidades: null }],
+    ventas_recientes: { ultimos_7_dias: { total: 500, ventas: 5, ticket_promedio: 100 }, por_metodo: [{ nombre: "efectivo", total: 300, ventas: 3 }] } };
+  const k = kpisDe(contexto);
+  assert.deepEqual(k.ventas_ultima_semana, { label: "Ventas última semana", value: 120, tipo: "dinero", delta: 20 });
+  assert.equal(k.unidades_ultima_semana, undefined);
+  assert.equal(k.caja_disponible, undefined);
+  const s = seriesDe(contexto);
+  assert.deepEqual(s.unidades_por_semana, [{ label: "S1", value: 10 }]);
+  assert.deepEqual(s.ventas_por_metodo, [{ label: "efectivo", value: 300 }]);
+  assert.equal(s.pronostico_ventas, undefined);
+  assert.deepEqual(seriesDe(null), {});
+  const forma = formaDe({ kpis: k, series: s, x: { "a b": null } }).join("\n");
+  assert.match(forma, /DATA\.series\.ventas_por_semana: lista de 2/);
+  assert.match(forma, /DATA\.series\.ventas_por_semana\[i\]\.value: number = 100/);
+  assert.match(forma, /DATA\.x\["a b"\]: null/);
+  const { calls } = await mision(async () => ({ titulo: "T", html: "<p>v</p>" }), { ids: ["analista_financiero"] });
+  const vista = calls.find((c) => c.schema === LienzoSchema);
+  assert.match(vista.user, /Forma de DATA[\s\S]*DATA\.resultado\.resumen: string/);
+  assert.match(vista.system, /exactamente una cf\.hero/);
+  assert.match(LIENZO_REGLAS, /Nunca muestres "Sin dato"/);
 });

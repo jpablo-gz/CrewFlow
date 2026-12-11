@@ -515,8 +515,8 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 .missionOutput h3 { font-size: 18px; margin: 0 0 18px; }
 .missionOutput .md { font-size: 15px; line-height: 1.75; }
 .lienzo { margin-top: 28px; }
-.lienzoGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
-.lienzoBloque { min-width: 0; padding: 16px; }
+.lienzoGrid { display: grid; gap: 16px; }
+.lienzoBloque { min-width: 0; padding: 18px; background: #eef2f8; border-color: #e3e9f3; border-radius: 24px; box-shadow: none; }
 .lienzoBloque header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .lienzoBloque header b { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
 .lienzoBloque header h4 { margin: 0; font-size: 15px; }

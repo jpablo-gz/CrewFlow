@@ -21,13 +21,13 @@ export const PlanSchema = z.object({
 });
 
 export const DeliverableSchema = z.object({
-  resumen: z.string().describe("Una o dos frases con la conclusión principal. Incluye los límites o datos faltantes que condicionen su uso."),
-  entregable: z.string().describe("El trabajo utilizable en Markdown. Prioriza 3–5 puntos, cifras decisivas y textos solicitados. Evita repetir el resumen."),
-  datos_usados: z.array(z.string()),
-  supuestos: z.array(z.string()),
+  resumen: z.string().describe("≤ 60 palabras. Empieza por el resultado: cifra, decisión o acción. Sin preámbulos ni disculpas."),
+  entregable: z.string().describe("El trabajo utilizable en Markdown, resultado primero: ≤ 5 puntos o una tabla con cifras decisivas, o la pieza completa si se pidió un texto. Sin narrar el método, sin repetir el resumen ni la petición, sin párrafos de limitaciones."),
+  datos_usados: z.array(z.string()).describe("Máximo 5 puntos de ≤ 15 palabras."),
+  supuestos: z.array(z.string()).describe("Límites y supuestos: máximo 5, una línea de ≤ 15 palabras cada uno."),
   fuentes: z.array(z.object({ titulo: z.string(), url: z.string(), fecha: z.string() })).describe("Solo fuentes externas consultadas. Vacío si no hubo."),
-  preguntas_pendientes: z.array(z.string()),
-  decisiones_para_aprobar: z.array(z.string()),
+  preguntas_pendientes: z.array(z.string()).describe("Máximo 5 puntos de ≤ 15 palabras."),
+  decisiones_para_aprobar: z.array(z.string()).describe("Máximo 5 puntos de ≤ 15 palabras."),
   solicitar_especialista: z.object({
     agente_id: z.enum(["ninguno", ...ids]),
     motivo: z.string(),
@@ -42,9 +42,9 @@ export const RevisionSchema = z.object({
 
 export const IntegrationSchema = z.object({
   titulo: z.string(),
-  resultado_principal: z.string().describe("Propuesta integrada breve en Markdown con conclusión, cifras decisivas y límites. Las acciones van en su campo para evitar repeticiones."),
+  resultado_principal: z.string().describe("≤ 80 palabras en Markdown (salvo una pieza solicitada, como un texto para publicar). Empieza por el resultado: cifra, decisión o acción. Sin preámbulos, método ni párrafos de limitaciones."),
   acciones: z.array(z.object({ prioridad: z.number().int(), accion: z.string(), cuando: z.string(), responsable: z.string() })),
-  decisiones_para_aprobar: z.array(z.string()),
-  supuestos_y_faltantes: z.array(z.string()),
+  decisiones_para_aprobar: z.array(z.string()).describe("Máximo 5 puntos de ≤ 15 palabras."),
+  supuestos_y_faltantes: z.array(z.string()).describe("Máximo 5 puntos de ≤ 15 palabras."),
   ajustes_de_coherencia: z.array(z.string()).describe("Contradicciones encontradas entre especialistas y cómo se resolvieron."),
 });

@@ -324,7 +324,7 @@ async function handleRequest(req, res) {
         // La demo no lee documentos: decir que los consultó sería falso.
         buscar: CONFIGURED && profile.id ? (text) => search(user.id + ":" + profile.id, text) : undefined,
         modeloRevision: CONFIGURED ? FAST_MODEL : undefined,
-        modeloLienzo: FAST_MODEL,
+        modeloLienzo: AGENT_MODEL,
         modeloAgentes: CONFIGURED ? AGENT_MODEL : undefined,
       });
     } catch (err) {

@@ -97,6 +97,7 @@ test(
         PORT: String(port),
         ANTHROPIC_API_KEY: "test-only-key",
         CREWFLOW_FAST_MODEL: "modelo-rapido",
+        CREWFLOW_AGENT_MODEL: "modelo-agentes",
         CREWFLOW_DEMO: "0",
         ANTHROPIC_BASE_URL: `http://127.0.0.1:${providerPort}`,
       },
@@ -146,7 +147,7 @@ test(
       assert.equal((stream.match(/event: lienzo\n/g) || []).length, 2);
       assert.deepEqual(
         requests.filter((r) => r.output_config.format.schema.properties.html).map((r) => r.model),
-        ["modelo-rapido", "modelo-rapido"],
+        ["modelo-agentes", "modelo-agentes"],
       );
       assert.equal((stream.match(/event: revision\n/g) || []).length, 2);
       assert.deepEqual(

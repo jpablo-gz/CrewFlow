@@ -74,45 +74,45 @@ export function simulationTask(agentId, need = "") {
   return `${work[agentId] || "Preparar el resultado"} para «${need.slice(0, 180)}${need.length > 180 ? "…" : ""}».`;
 }
 
-// Vistas del lienzo de muestra: como las del modelo, toman toda cifra de window.DATA.
-const KPI = `<style>.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.k div{background:var(--cf-soft);border-radius:10px;padding:8px 10px}.k small{display:block;color:var(--cf-muted);font-size:12px}.k b{font-size:17px}.n{font-size:12px;color:var(--cf-muted);margin:8px 0}label{display:block;margin:10px 0 4px;color:var(--cf-muted);font-size:13px}select{width:100%;padding:6px;border:1px solid var(--cf-line);border-radius:8px;font:inherit;background:#fff}</style>`;
+// Vistas del lienzo de muestra: como las del modelo, toman toda cifra de window.DATA y usan el kit cf.
+const INICIO = `<div id="v"></div><script>
+var D=DATA,c=D.contexto||{},k=D.kpis||{},s=D.series||{},$=function(i){return document.getElementById(i)};`;
 export const demoLienzos = {
-  analista_financiero: { titulo: "¿Y si cambias el precio?", html: `${KPI}
-<label for="p">Producto</label><select id="p"></select>
-<label for="s">Cambio de precio: <b id="sv"></b></label><input id="s" type="range" min="-30" max="30" step="5" value="0">
-<div class="k"><div><small>Precio</small><b id="kp"></b></div><div><small>Contribución por unidad</small><b id="kc"></b></div><div><small>Margen</small><b id="km"></b></div><div><small>Contribución por semana</small><b id="ks"></b></div></div>
-<p class="n">Supone el mismo costo variable y las mismas ventas por semana.</p><p class="n">Contribución por unidad hoy</p><div id="b"></div>
-<script>
-var c=DATA.contexto||{},m=c.moneda||"MXN",rows=((c.calculos||{}).economia_por_producto||[]).filter(function(r){return r.contribucion_unitaria!=null});
-var $=function(id){return document.getElementById(id)},money=function(n){return cf.money(n,m)};
-if(!rows.length){document.body.innerHTML='<p class="n">Sin dato: faltan precios o costos completos.</p>'}else{
-rows.forEach(function(r,i){var o=document.createElement("option");o.value=i;o.textContent=r.producto;$("p").append(o)});
-var draw=function(){var r=rows[$("p").value],x=+$("s").value,precio=r.precio*(1+x/100),cu=precio-r.costo_variable;
-$("sv").textContent=(x>0?"+":"")+x+" %";$("kp").textContent=money(precio);$("kc").textContent=money(cu);
-$("km").textContent=cf.pct(precio>0?cu/precio*100:null);$("ks").textContent=r.ventas_semana==null?"Sin dato":money(cu*r.ventas_semana);
-$("kc").style.color=cu<0?"var(--cf-bad)":""};
-$("p").oninput=draw;$("s").oninput=draw;draw();
-cf.bars($("b"),rows.map(function(r){return{label:r.producto,value:r.contribucion_unitaria}}),money)}
+  analista_financiero: { titulo: "¿Y si cambias el precio?", html: `${INICIO}
+var rows=((c.calculos||{}).economia_por_producto||[]).filter(function(r){return r.contribucion_unitaria!=null});
+$("v").innerHTML=cf.grid([
+ cf.hero({title:"Margen ponderado",value:k.margen_ponderado&&cf.pct(k.margen_ponderado.value),pill:"Hoy",text:"De cada venta, después de costos variables."}),
+ cf.stack([cf.kpi(k.equilibrio_mes),cf.kpi(k.ventas_7_dias)]),
+ rows.length&&cf.card("Simulador de precio",'<label for="p">Producto</label><select id="p">'+rows.map(function(r,i){return'<option value="'+i+'">'+cf.esc(r.producto)+'</option>'}).join("")+'</select><label for="r">Cambio de precio <b id="rv"></b></label><input id="r" type="range" min="-30" max="30" step="5" value="0"><div id="o"></div>'),
+ cf.card("Contribución por unidad",cf.bars(s.contribucion_por_producto,{fmt:cf.money}),{wide:true,pill:"Por producto"}),
+ cf.card("Margen por producto",cf.hbars(s.margen_pct_por_producto,{fmt:cf.pct}),{wide:true}),
+ cf.card("Cobros por método",cf.donut(s.ventas_por_metodo,{fmt:cf.money}),{pill:"7 días"})]);
+if(rows.length){var draw=function(){var r=rows[$("p").value],x=+$("r").value,precio=r.precio*(1+x/100),cu=precio-r.costo_variable;
+$("rv").textContent=(x>0?"+":"")+x+" %";
+$("o").innerHTML=cf.kpi({label:"Contribución por unidad",value:cu,tipo:"dinero",delta:r.contribucion_unitaria?(cu-r.contribucion_unitaria)/Math.abs(r.contribucion_unitaria)*100:null})+cf.progress("Margen",Math.max(0,cu/precio*100),100,{fmt:cf.pct})};
+$("p").oninput=draw;$("r").oninput=draw;draw()}
 </script>` },
-  planificador_operaciones: { titulo: "Ventas contra capacidad", html: `${KPI}
-<div class="k"><div><small>Unidades por semana</small><b id="u"></b></div><div><small>Capacidad semanal</small><b id="c"></b></div><div><small>Uso de capacidad</small><b id="p"></b></div></div>
-<div id="m"></div><p class="n">Unidades vendidas por semana</p><div id="b"></div>
-<script>
-var c=DATA.contexto||{},v=(c.ventas_semana||[]).filter(function(r){return r.ventas_semana!=null}),cap=(c.operaciones||{}).capacidad_semanal;
-var tot=v.reduce(function(a,r){return a+r.ventas_semana},0),uso=cap?tot/cap*100:null,$=function(id){return document.getElementById(id)};
-$("u").textContent=v.length?cf.num(tot):"Sin dato";$("c").textContent=cf.num(cap);$("p").textContent=cf.pct(uso);
-if(uso!=null)$("m").innerHTML='<div class="cf-bar"><span>Uso</span><i><b style="width:'+Math.min(uso,100)+'%"></b></i><em>'+cf.pct(uso)+'</em></div>';
-if(uso>90)$("p").style.color="var(--cf-bad)";
-v.length?cf.bars($("b"),v.map(function(r){return{label:r.nombre,value:r.ventas_semana}})):$("b").textContent="Sin dato";
+  planificador_operaciones: { titulo: "Ventas contra capacidad", html: `${INICIO}
+var cap=k.capacidad_semanal&&k.capacidad_semanal.value,u=(s.unidades_por_producto||[]).reduce(function(a,p){return a+p.value},0),uso=cap&&u?u/cap*100:null;
+$("v").innerHTML=cf.grid([
+ cf.hero({title:"Uso de capacidad",value:uso==null?null:cf.pct(uso),pill:"Semana",text:uso>90?"Cerca del límite.":"Hay margen para crecer."}),
+ cf.stack([cf.kpi({label:"Unidades por semana",value:u||null,tipo:"num"}),cf.kpi(k.capacidad_semanal)]),
+ cap&&u?cf.card("¿Y si crecen las ventas?",'<label for="r">Crecimiento <b id="rv"></b></label><input id="r" type="range" min="0" max="100" step="5" value="20"><div id="o"></div>'):"",
+ cf.card("Unidades por producto",cf.bars(s.unidades_por_producto),{wide:true,pill:"Más vendido"}),
+ cf.card("Ventas por canal",cf.donut(s.ventas_por_canal,{fmt:cf.money}),{pill:"7 días"})]);
+if(cap&&u){$("r").oninput=function(){var x=+$("r").value,n=u*(1+x/100);$("rv").textContent="+"+x+" %";
+$("o").innerHTML=cf.progress("Unidades contra capacidad",Math.round(n),cap)+cf.kpi({label:n>cap?"Faltan":"Sobran",value:Math.abs(Math.round(cap-n)),tipo:"num",sub:"unidades por semana"})};$("r").oninput()}
 </script>` },
-  prediccion_demanda: { titulo: "Ventas y pronóstico semanal", html: `${KPI}
-<div id="g"></div><p class="n" id="t"></p><table><thead><tr><th>Semana</th><th>Esperado</th><th>Rango</th></tr></thead><tbody id="r"></tbody></table>
-<script>
-var c=DATA.contexto||{},m=c.moneda||"MXN",h=(c.historial_semanal||[]).slice(-8),p=c.pronostico||{},s=p.semanas||[],money=function(n){return cf.money(n,m)};
-if(!s.length){document.body.innerHTML='<p class="n">Sin dato: '+cf.esc((p.supuestos||[])[0]||"falta historial semanal.")+'</p>'}else{
-cf.line(document.getElementById("g"),h.map(function(w){return{label:w.semana,value:w.ventas}}).concat(s.map(function(w){return{label:w.semana,value:w.ventas_esperadas}})),money);
-document.getElementById("t").textContent="Últimas "+h.length+" semanas y las próximas "+s.length+". Confianza: "+p.confianza+".";
-document.getElementById("r").innerHTML=s.map(function(w){return"<tr><td>"+cf.esc(w.semana)+"</td><td>"+money(w.ventas_esperadas)+"</td><td>"+money(w.ventas_rango[0])+" – "+money(w.ventas_rango[1])+"</td></tr>"}).join("")}
+  prediccion_demanda: { titulo: "Ventas y pronóstico semanal", html: `${INICIO}
+var p=c.pronostico||{},f=s.pronostico_ventas||[],h=(s.ventas_por_semana||[]).slice(-8);
+$("v").innerHTML=cf.grid([
+ cf.hero({title:"Próxima semana",value:f[0]&&cf.money(f[0].value),pill:"Confianza "+(p.confianza||"baja"),text:"Ventas esperadas según tu historial."}),
+ k.ventas_ultima_semana&&cf.kpi(Object.assign({serie:h},k.ventas_ultima_semana)),k.unidades_ultima_semana&&cf.kpi(Object.assign({serie:s.unidades_por_semana},k.unidades_ultima_semana)),
+ cf.card("Ventas y pronóstico",cf.area(h.concat(f),{fmt:cf.money}),{wide:true,pill:h.length+" + "+f.length+" semanas"}),
+ cf.card("Unidades por semana",cf.bars((s.unidades_por_semana||[]).slice(-8))),
+ f.length?cf.card("Suma del pronóstico",'<label for="r">Semanas: <b id="rv"></b></label><input id="r" type="range" min="1" max="'+f.length+'" value="'+f.length+'"><div id="o"></div>'):""]);
+if(f.length){$("r").oninput=function(){var n=+$("r").value,t=f.slice(0,n).reduce(function(a,w){return a+w.value},0);$("rv").textContent=n;
+$("o").innerHTML=cf.kpi({label:"Ventas esperadas",value:t,tipo:"dinero"})+(k.promedio_ventas_semana?cf.progress("Contra tu promedio",t,k.promedio_ventas_semana.value*n,{fmt:cf.money}):"")};$("r").oninput()}
 </script>` },
 };
 

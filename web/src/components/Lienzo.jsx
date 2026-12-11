@@ -7,7 +7,8 @@ import { accountFetch } from "../lib/accountStorage.js";
 import { lienzoData, lienzoDoc } from "../lib/lienzo.js";
 import { prohibido } from "../../../src/lienzo.mjs";
 
-const clamp = (h) => Math.min(1400, Math.max(120, Number(h) || 0));
+// En móvil las tarjetas se apilan: un tablero de 6 tarjetas pasa de 1400 px.
+const clamp = (h) => Math.min(3200, Math.max(120, Number(h) || 0));
 
 function Bloque({ id, d, demo, onLienzo }) {
   const frame = useRef(null);
