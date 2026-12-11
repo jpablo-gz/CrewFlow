@@ -6,6 +6,7 @@ import {
   anularVenta, atrasado, avisos, billetes, cambio, cobrarVenta, corteDelDia, crearPedido, dinero, enlaceWhatsApp,
   faltantes, loadSales, loQueSabe, marcarPagado, moverPedido, salesKey, saveSales, sumar, totales, withSales,
 } from "../web/src/lib/sales.js";
+import { buildStoreDemo } from "../web/src/lib/storeDemos.js";
 
 const vacias = () => ({ ventas: [], pedidos: [] });
 const perfil = (extra = {}) =>
@@ -188,4 +189,21 @@ test("localStorage: ida y vuelta, datos dañados con respaldo y error al guardar
   poner({ getItem: () => { throw new Error("bloqueado"); }, setItem: () => { throw new Error("lleno"); } });
   assert.equal(loadSales("n1").ventas.length, 0);
   assert.throws(() => saveSales("n1", s));
+});
+
+test("las tiendas de demostración tienen existencias y proveedor para cada producto", () => {
+  for (const kind of ["fisica", "online"]) {
+    const { profile } = buildStoreDemo(kind);
+    const { productos, operaciones, proveedores, finanzas } = profile;
+    assert.equal(proveedores.length, productos.length);
+    assert.ok(operaciones.capacidad_semanal > 0 && finanzas.caja_disponible > 0 && finanzas.gastos_fijos_mes.servicios > 0);
+    productos.forEach((p, i) => {
+      assert.ok(p.existencias > 0, p.nombre);
+      assert.deepEqual(operaciones.inventario[i], { insumo: p.nombre, cantidad: p.existencias, unidad: operaciones.inventario[i].unidad, consumo_semana: p.ventas_semana });
+      assert.ok(proveedores[i].proveedor && proveedores[i].precio > 0 && proveedores[i].minimo > 0, p.nombre);
+    });
+    // Uno o dos productos con menos de una semana de venta.
+    const bajos = productos.filter((p) => p.existencias <= p.ventas_semana).length;
+    assert.ok(bajos >= 1 && bajos <= 2, kind + ": " + bajos);
+  }
 });

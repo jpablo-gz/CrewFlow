@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DeliverableSchema, IntegrationSchema } from "../src/schemas.mjs";
-import { repairInput, repairLienzo, HTML_MAX, prohibido } from "../src/lienzo.mjs";
-import { simulationDeliverable } from "../src/demo-content.mjs";
+import { DeliverableSchema, IntegrationSchema, PlanSchema } from "../src/schemas.mjs";
+import { repairInput, repairLienzo, HTML_MAX, prohibido, LienzoSchema } from "../src/lienzo.mjs";
+import { demoLienzos } from "../src/demo-content.mjs";
+import { emptyBusiness } from "../src/business.mjs";
 import { runMission } from "../src/contractor.mjs";
 import { createDemoCall } from "../src/demo.mjs";
 import { safeJson, lienzoDoc, lienzoData } from "../web/src/lib/lienzo.js";
@@ -14,10 +15,9 @@ const base = {
   decisiones_para_aprobar: [], solicitar_especialista: { agente_id: "ninguno", motivo: "", mision: "" },
 };
 
-test("el entregable acepta u omite el lienzo", () => {
-  assert.equal(DeliverableSchema.parse(base).lienzo, undefined);
-  assert.deepEqual(DeliverableSchema.parse({ ...base, lienzo: { titulo: "T", html: "<b>x</b>" } }).lienzo, { titulo: "T", html: "<b>x</b>" });
-  assert.throws(() => DeliverableSchema.parse({ ...base, lienzo: { titulo: "T" } }));
+test("el entregable del especialista ya no pide lienzo", () => {
+  assert.equal(DeliverableSchema.shape.lienzo, undefined);
+  assert.equal(DeliverableSchema.parse({ ...base, lienzo: { titulo: "T", html: "<b>x</b>" } }).lienzo, undefined);
 });
 
 test("DATA se incrusta sin poder cerrar el script", () => {
@@ -60,15 +60,20 @@ test("la demo entrega lienzos que leen sus cifras de DATA", async () => {
   assert.ok(out.resultados.prediccion_demanda.lienzo.contexto.pronostico);
   // El integrador no recibe el html; la interfaz sí, con su contexto.
   assert.ok(integrador && !integrador.includes("DATA.contexto"));
-  const sent = events.find(([type, d]) => type === "entregable" && d.agente_id === "analista_financiero")[1];
-  assert.ok(sent.lienzo.contexto);
+  const sent = events.find(([type, d]) => type === "lienzo" && d.agente_id === "analista_financiero")[1];
+  assert.ok(sent.html && sent.contexto);
+  assert.ok(!events.some(([type, d]) => type === "lienzo" && d.agente_id === "disenador_oferta"));
 });
 
-test("la reparación se guarda en el entregable", () => {
+test("la reparación se guarda en el entregable y un html nuevo crea el bloque", () => {
   const state = { missions: { m: { entregables: { a: { resumen: "r", lienzo: { titulo: "T", html: "x" } } } } }, order: ["m"] };
   const next = reducer(state, ["event", { id: "m", type: "lienzo", data: { agente_id: "a", html: "y", reparado: true } }]);
   assert.deepEqual(next.missions.m.entregables.a.lienzo, { titulo: "T", html: "y", reparado: true });
   assert.equal(reducer(state, ["event", { id: "m", type: "lienzo", data: { agente_id: "b", fallido: true } }]).missions.m, state.missions.m);
+  const sinVista = { missions: { m: { entregables: { a: { resumen: "r" } } } }, order: ["m"] };
+  assert.equal(reducer(sinVista, ["event", { id: "m", type: "lienzo", data: { agente_id: "a", fallido: true } }]).missions.m, sinVista.missions.m);
+  const nueva = reducer(sinVista, ["event", { id: "m", type: "lienzo", data: { agente_id: "a", titulo: "T", html: "x", contexto: { n: 1 } } }]);
+  assert.deepEqual(nueva.missions.m.entregables.a.lienzo, { titulo: "T", html: "x", contexto: { n: 1 } });
 });
 
 test("la lista de prohibidos atrapa salidas del iframe y deja pasar las vistas de la demo", async () => {
@@ -76,8 +81,75 @@ test("la lista de prohibidos atrapa salidas del iframe y deja pasar las vistas d
     "<form>", '<meta http-equiv="refresh" content="0">', '<a class="b" href="#">', "document.domain", "top.postMessage(1)",
     "parent .x", "navigate()"]) assert.ok(prohibido(bad), bad);
   for (const ok of ["<p>Total</p><script>cf.bars(el, [])</script>", "<b style='margin-top:4px'>a</b>", "<a>sin enlace</a>"]) assert.equal(prohibido(ok), null, ok);
-  for (const agentId of ["analista_financiero", "planificador_operaciones", "prediccion_demanda"])
-    assert.equal(prohibido(simulationDeliverable({ agentId, need: "x", profile: {} }).lienzo.html), null, agentId);
+  for (const [agentId, { html }] of Object.entries(demoLienzos)) assert.equal(prohibido(html), null, agentId);
   const input = repairInput({ agente: "analista_financiero", titulo: "T", html: "<p>x</p>", error: "e", data: {} });
   await assert.rejects(repairLienzo(input, { llm: async () => ({ html: "<script>location.href='https://x'</script>" }) }));
+});
+
+// Paso del lienzo: una llamada por agente, en paralelo con la integración.
+const tarea = (agente_id) => ({ agente_id, depende_de: [], mision: "Tarea", entregable_esperado: "e" });
+const planDe = (ids) => ({ interpretacion: "i", resultado_esperado: "r", presupuesto: null, equipo: ids.map(tarea), no_contratados: [], supuestos: [] });
+const integrado = { titulo: "t", resultado_principal: "r", acciones: [], decisiones_para_aprobar: [], supuestos_y_faltantes: [], ajustes_de_coherencia: [] };
+const esperar = (ms, signal) => new Promise((ok, no) => {
+  const t = setTimeout(ok, ms);
+  signal?.addEventListener("abort", () => { clearTimeout(t); no(signal.reason); }, { once: true });
+});
+async function mision(lienzo, { ids = ["analista_financiero", "disenador_oferta"], integrar = async () => integrado, ...opts } = {}) {
+  const events = [];
+  const calls = [];
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const out = await runMission({
+      need: "n", profile: emptyBusiness(), modeloLienzo: "rapido", emit: (t, d) => events.push([t, d]), ...opts,
+      llm: async (o) => {
+        calls.push(o);
+        if (o.schema === PlanSchema) return planDe(ids);
+        if (o.schema === IntegrationSchema) return integrar(o);
+        return o.schema === LienzoSchema ? lienzo(o) : { ...base };
+      },
+    });
+    return { out, calls, lienzos: events.filter(([t]) => t === "lienzo").map(([, d]) => d), events };
+  } finally { console.warn = warn; }
+}
+
+test("el lienzo corre en paralelo con la integración, con el modelo rápido y el contexto del agente", async () => {
+  const inicio = Date.now();
+  const { out, calls, lienzos, events } = await mision(async (o) => (await esperar(150), { titulo: o.context.agentId, html: "<p>v</p>" }),
+    { integrar: async () => (await esperar(150), integrado) });
+  const ms = Date.now() - inicio;
+  assert.ok(ms < 280, `tardó ${ms} ms: debería ser ~150, no la suma`);
+  const vistas = calls.filter((c) => c.schema === LienzoSchema);
+  assert.equal(vistas.length, 2);
+  assert.ok(vistas.every((c) => c.model === "rapido" && c.effort === "low" && !c.user.includes("solicitar_especialista")));
+  assert.deepEqual(lienzos.map((l) => l.agente_id).sort(), ["analista_financiero", "disenador_oferta"]);
+  assert.deepEqual(out.resultados.analista_financiero.lienzo.contexto, lienzos.find((l) => l.agente_id === "analista_financiero").contexto);
+  assert.ok(out.resultados.analista_financiero.lienzo.contexto);
+  // El cierre llega después de las vistas: el stream no se corta antes.
+  assert.equal(events.at(-1)[1].fase, "listo");
+});
+
+test("un html prohibido se pide una vez más y luego se descarta", async () => {
+  const corregido = await mision(async (o) => ({ titulo: "T", html: /prohibido/.test(o.user) ? "<p>ok</p>" : "<script>location='x'</script>" }), { ids: ["analista_financiero"] });
+  assert.equal(corregido.calls.filter((c) => c.schema === LienzoSchema).length, 2);
+  assert.match(corregido.calls.at(-1).user, /"location"/);
+  assert.equal(corregido.out.resultados.analista_financiero.lienzo.html, "<p>ok</p>");
+  const terco = await mision(async () => ({ titulo: "T", html: "<a href='#'>x</a>" }), { ids: ["analista_financiero"] });
+  assert.equal(terco.calls.filter((c) => c.schema === LienzoSchema).length, 2);
+  assert.equal(terco.lienzos.length, 0);
+  assert.equal(terco.out.resultados.analista_financiero.lienzo, undefined);
+});
+
+test("si una vista falla o se pasa del tiempo, la misión sigue", async () => {
+  const { out, lienzos } = await mision(async (o) => {
+    if (o.context.agentId === "analista_financiero") throw new Error("sin cupo");
+    return { titulo: "T", html: "<p>v</p>" };
+  });
+  assert.equal(out.final.titulo, "t");
+  assert.deepEqual(lienzos.map((l) => l.agente_id), ["disenador_oferta"]);
+  const inicio = Date.now();
+  const lento = await mision(async (o) => (await esperar(5000, o.signal), { titulo: "T", html: "<p>v</p>" }), { limiteLienzo: 100 });
+  assert.ok(Date.now() - inicio < 1000);
+  assert.equal(lento.lienzos.length, 0);
+  assert.equal(lento.out.final.titulo, "t");
 });

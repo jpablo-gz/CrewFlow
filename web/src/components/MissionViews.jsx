@@ -43,13 +43,15 @@ export const Source = (f) =>
     </span>
   );
 
-export function Approvals({ items, approvals, onApprove, prefix }) {
+// items: textos (clave prefix + i) o { key, text } de pendingApprovals.
+export function Approvals({ items, approvals, onApprove, prefix, title = "Requiere tu aprobación" }) {
   if (!items?.length) return null;
   return (
     <div className="approvals">
-      <h4>Requiere tu aprobación</h4>
-      {items.map((d, i) => {
-        const key = prefix + i;
+      <h4>{title}</h4>
+      {items.map((item, i) => {
+        const key = item.key ?? prefix + i;
+        const d = item.text ?? item;
         const v = approvals[key];
         return (
           <div key={key} className={`approval ${v || ""}`}>

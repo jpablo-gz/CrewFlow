@@ -5,7 +5,7 @@ import CrewStage, { CrewLoading } from "../components/CrewStage.jsx";
 import Lienzo from "../components/Lienzo.jsx";
 import TeamTalk from "../components/TeamTalk.jsx";
 import { AgentIcon, contributorsOf, Empty, Page } from "../components/ui.jsx";
-import { ResultBody } from "../components/MissionViews.jsx";
+import { Approvals, ResultBody } from "../components/MissionViews.jsx";
 import { byId, CATALOG } from "../lib/agents.js";
 import { effective, teamLevels } from "../lib/store.js";
 import { href } from "../lib/router.js";
@@ -43,7 +43,7 @@ function ChoosingStage({ m }) {
   );
 }
 
-export default function MissionDetail({ m, onRetry, onLienzo }) {
+export default function MissionDetail({ m, onApprove, onRetry, onLienzo }) {
   const [selected, setSelected] = useState(null);
   const closePopover = useCallback(() => setSelected(null), []);
   const choosing = useChoosing(m);
@@ -141,6 +141,7 @@ export default function MissionDetail({ m, onRetry, onLienzo }) {
             />
             <h3>{m.final.titulo}</h3>
             <ResultBody state={view} />
+            <Approvals items={m.final.decisiones_para_aprobar} approvals={m.approvals} onApprove={(k, v) => onApprove(m.id, k, v)} prefix="final-" />
           </article>
           <Lienzo m={m} onLienzo={onLienzo} />
         </section>

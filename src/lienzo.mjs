@@ -16,7 +16,7 @@ const PROHIBIDO = /\blocation\b|\bnavigate\b|\bopen\s*\(|https?:|\b(?:src|href|a
 /** Devuelve el fragmento prohibido que contiene el html, o null. */
 export const prohibido = (html) => String(html).match(PROHIBIDO)?.[0] ?? null;
 
-export const LIENZO_REGLAS = `Lienzo (campo opcional "lienzo"): si una vista ayuda a decidir mejor que el texto (calculadora con controles, gráfica, tablero, tabla comparativa), entrega lienzo = { titulo, html }. Si no aporta nada, omítelo.
+export const LIENZO_REGLAS = `Lienzo: una vista { titulo, html } que ayude a decidir mejor que el texto (calculadora con controles, gráfica, tablero, tabla comparativa).
 - html es un fragmento autocontenido: <style> y <script> en línea, JavaScript y SVG sin librerías. Sin URLs externas, fetch, formularios, enlaces ni imágenes remotas. Menos de 6 KB.
 - Toda cifra se lee de window.DATA al ejecutarse; nunca escribas cifras del negocio en el html. DATA.contexto es exactamente el "Contexto del negocio" que recibes y DATA.resultado es tu propio resultado (resumen, entregable, datos_usados, supuestos…). Si falta un dato, muestra "Sin dato".
 - Hazlo interactivo cuando ayude (p. ej., un deslizador "¿y si?" que recalcula). Etiquetas en español. Debe verse bien desde 360 px de ancho: sin anchos fijos; usa %, grid o flex-wrap.

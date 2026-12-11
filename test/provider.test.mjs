@@ -69,6 +69,8 @@ test(
             ? { veredicto: "aprueba", texto: "Las cifras coinciden." }
           : props.resumen
             ? deliverable
+          : props.html
+            ? { titulo: "Vista", html: "<p>x</p>" }
             : integrated;
       res.writeHead(200, { "content-type": "application/json" });
       res.end(
@@ -139,8 +141,13 @@ test(
       assert.equal(execution.status, 200, stream);
       assert.equal((stream.match(/event: entregable\n/g) || []).length, 2);
       assert.match(stream, /event: final/);
-      // Plan, dos especialistas, dos revisiones entre compañeros e integración.
-      assert.equal(requests.length, 6);
+      // Plan, dos especialistas, dos revisiones, integración y dos vistas del lienzo.
+      assert.equal(requests.length, 8);
+      assert.equal((stream.match(/event: lienzo\n/g) || []).length, 2);
+      assert.deepEqual(
+        requests.filter((r) => r.output_config.format.schema.properties.html).map((r) => r.model),
+        ["modelo-rapido", "modelo-rapido"],
+      );
       assert.equal((stream.match(/event: revision\n/g) || []).length, 2);
       assert.deepEqual(
         requests
@@ -172,7 +179,7 @@ test(
         agentId: "creador_contenido",
       });
       assert.match(await individual.text(), /event: final/);
-      assert.equal(requests.length - before, 1);
+      assert.equal(requests.length - before, 2); // especialista y su vista del lienzo
     } finally {
       app.kill("SIGTERM");
       await new Promise((resolve) => {

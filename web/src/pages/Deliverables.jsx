@@ -1,13 +1,24 @@
 import { ArrowRight } from "lucide-react";
 import { ContributorPortraits, Empty, Page, PageHeader } from "../components/ui.jsx";
+import { Approvals } from "../components/MissionViews.jsx";
 import { href } from "../lib/router.js";
-import { allDeliverables } from "../lib/store.js";
+import { allDeliverables, pendingApprovals } from "../lib/store.js";
 
-export default function Deliverables({ state }) {
+export default function Deliverables({ state, onApprove }) {
   const list = allDeliverables(state);
+  const pending = state.order.map((id) => state.missions[id]).map((m) => [m, pendingApprovals(m)]).filter(([, items]) => items.length);
   return (
     <Page>
       <PageHeader title="Entregables" />
+      {pending.length > 0 && (
+        <section className="card" aria-labelledby="por-aprobar">
+          <h2 id="por-aprobar">Por aprobar</h2>
+          {pending.map(([m, items]) => (
+            <Approvals key={m.id} items={items} approvals={m.approvals} onApprove={(k, v) => onApprove(m.id, k, v)}
+              title={<a className="groupTitle" href={href(`/misiones/${m.id}`)}>{m.need}</a>} />
+          ))}
+        </section>
+      )}
       {!list.length ? (
         <Empty title="Todavía no hay entregables" agent="creador_contenido" action={<a className="btn primary" href={href("/")}>Encargar una misión</a>}>
           Aquí aparecerán los resultados finales de tus peticiones.

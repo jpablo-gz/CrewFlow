@@ -263,11 +263,12 @@ export default function App({ accountAction }) {
       <MissionDetail
         key={a}
         m={activeState.missions[a]}
+        onApprove={approve}
         onRetry={(m) => start(m.need, m.agentId, m)}
         onLienzo={(data) => dispatch(["event", { id: a, type: "lienzo", data }])}
       />
     ) : (
-      <Deliverables state={activeState} />
+      <Deliverables state={activeState} onApprove={approve} />
     );
   else page = home;
 

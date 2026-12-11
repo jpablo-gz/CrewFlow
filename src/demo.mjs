@@ -3,7 +3,8 @@
 // configure el usuario. La simulación se identifica en la navegación y metadatos.
 import { catalog, byId } from "./catalog.mjs";
 import { PlanSchema, DeliverableSchema, IntegrationSchema } from "./schemas.mjs";
-import { simulationResult, simulationDeliverable, simulationTask } from "./demo-content.mjs";
+import { simulationResult, simulationDeliverable, simulationTask, demoLienzos } from "./demo-content.mjs";
+import { LienzoSchema } from "./lienzo.mjs";
 
 const lower = (s) => (s || "").toLowerCase();
 
@@ -70,6 +71,8 @@ export function createDemoCall({ delay = 900 } = {}) {
     await pause(signal, schema === DeliverableSchema ? delay * 1.8 : delay);
     if (schema === PlanSchema) return schema.parse(demoPlan(context));
     if (schema === DeliverableSchema) return schema.parse(simulationDeliverable(context));
+    // Solo algunos agentes tienen vista de muestra; html vacío = sin vista.
+    if (schema === LienzoSchema) return demoLienzos[context.agentId] ?? { titulo: "", html: "" };
     if (schema === IntegrationSchema) return schema.parse(simulationResult(context));
     throw new Error("Esquema desconocido en modo demo");
   };

@@ -47,7 +47,7 @@ test("el siguiente del equipo revisa en anillo y aprobar conserva el entregable"
   ]);
   assert.ok(calls.filter((c) => c.schema === RevisionSchema).every((c) => c.model === "rapido"));
   assert.ok(calls.filter((c) => c.schema === DeliverableSchema).every((c) => !c.model));
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 8); // plan, 2 especialistas, 2 revisiones, integración y 2 lienzos
 });
 
 test("pedir un cambio produce una sola corrección y quienes dependen reciben la versión final", async () => {

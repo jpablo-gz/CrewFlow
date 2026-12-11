@@ -191,7 +191,8 @@ function missionReducer(s, type, d) {
     case "lienzo": {
       const { agente_id, ...cambios } = d;
       const prev = s.entregables[agente_id];
-      return prev?.lienzo
+      // Un html nuevo crea el bloque (llega aparte del entregable); un fallo solo marca uno existente.
+      return prev && (prev.lienzo || cambios.html)
         ? { ...s, entregables: { ...s.entregables, [agente_id]: { ...prev, lienzo: { ...prev.lienzo, ...cambios } } } }
         : s;
     }
@@ -296,20 +297,21 @@ export const MISSION_STATUS = {
   error: { label: "Con error", k: "error" },
 };
 
+const sameText = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+// Una decisión repetida (en el resultado final y en un especialista) se cuenta y se muestra una vez.
 export function pendingApprovals(m) {
+  const seen = new Set();
   const items = [];
-  (m.final?.decisiones_para_aprobar || []).forEach(
-    (t, i) =>
-      !m.approvals[`final-${i}`] &&
-      items.push({ key: `final-${i}`, text: t, source: "resultado" }),
-  );
-  for (const [id, d] of Object.entries(m.entregables)) {
-    (d.decisiones_para_aprobar || []).forEach(
-      (t, i) =>
-        !m.approvals[`${id}-${i}`] &&
-        items.push({ key: `${id}-${i}`, text: t, source: id }),
-    );
-  }
+  const add = (list, source, prefix) =>
+    (list || []).forEach((t, i) => {
+      const n = sameText(t);
+      if (seen.has(n)) return;
+      seen.add(n);
+      if (!m.approvals[prefix + i]) items.push({ key: prefix + i, text: t, source });
+    });
+  add(m.final?.decisiones_para_aprobar, "resultado", "final-");
+  for (const [id, d] of Object.entries(m.entregables)) add(d.decisiones_para_aprobar, id, `${id}-`);
   return items;
 }
 

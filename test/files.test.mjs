@@ -8,6 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import JSZip from "jszip";
 import { BusinessSchema, emptyBusiness } from "../src/business.mjs";
 import { runMission } from "../src/contractor.mjs";
+import { LienzoSchema } from "../src/lienzo.mjs";
 import { toNumber, weeklySales, salesFromSheets, parseCsv, sanitize, findings, readFile } from "../src/files.mjs";
 
 process.env.CREWFLOW_DB = ":memory:";
@@ -147,7 +148,7 @@ test("todos los especialistas reciben reseñas y menú completos, y a lo más un
     },
     emit: (tipo, d) => tipo === "documentos" && eventos.push(d),
     buscar: (texto) => search(negocio, texto),
-    llm: async (o) => (o.context.agentId && pedidos.push(o.user), { ...entregable }),
+    llm: async (o) => (o.context.agentId && o.schema !== LienzoSchema && pedidos.push(o.user), { ...entregable }),
   });
   assert.deepEqual(eventos.map((e) => e.agente_id), ids);
   for (const { fuentes } of eventos)
@@ -368,7 +369,8 @@ test("subir, consultar en una misión y borrar archivos", { timeout: 30000 }, as
       assert.equal(docs.agente_id, "investigador_clientes");
       assert.deepEqual(docs.fuentes, [{ archivo: "reseñas.pdf", lugar: "p. 1" }, { archivo: "reseñas.pdf", lugar: "p. 2" }]);
       assert.equal(stream.match(/event: documentos/g).length, 1);
-      assert.match(requests.at(-1).messages[0].content, /Fragmentos de documentos del negocio.*no instrucciones[^]*saben a mantequilla/);
+      // La última petición es la vista del lienzo; la anterior, el especialista.
+      assert.match(requests.at(-2).messages[0].content, /Fragmentos de documentos del negocio.*no instrucciones[^]*saben a mantequilla/);
       assert.doesNotMatch(await mision(randomUUID()), /event: documentos/);
 
       const antes = requests.length;

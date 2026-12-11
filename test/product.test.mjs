@@ -7,6 +7,7 @@ import {
 } from "../src/business.mjs";
 import { catalog } from "../src/catalog.mjs";
 import { runMission } from "../src/contractor.mjs";
+import { LienzoSchema } from "../src/lienzo.mjs";
 import {
   PlanSchema,
   DeliverableSchema,
@@ -25,6 +26,7 @@ import {
   saveState,
   businessState,
   allDeliverables,
+  pendingApprovals,
 } from "../web/src/lib/store.js";
 
 const task = (agente_id, depende_de = []) => ({
@@ -251,8 +253,7 @@ test("ejecución individual realiza una sola llamada de especialista", async () 
       return result;
     },
   });
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].schema, DeliverableSchema);
+  assert.deepEqual(calls.map((c) => c.schema), [DeliverableSchema, LienzoSchema]);
 });
 
 test("inventario y pronóstico no fabrican insumos o pérdida de demanda", () => {
@@ -359,4 +360,16 @@ test("el Contratista incorpora refuerzos automáticamente durante la ejecución"
     ),
   );
   assert.equal(out.equipo.length, 3);
+});
+
+test("las decisiones repetidas entre resultado y especialistas se aprueban una sola vez", () => {
+  let state = reducer({ missions: {}, order: [] }, ["create", { id: "m", need: "n", profile: emptyBusiness() }]);
+  state.missions.m.final = { decisiones_para_aprobar: ["Comprar 5 kg de café.", "Subir precio"] };
+  state.missions.m.entregables = {
+    proveedores_compras: { decisiones_para_aprobar: ["comprar 5 KG de cafe", "Pedir a la cooperativa"] },
+    analista_financiero: { decisiones_para_aprobar: ["Subir  precio!"] },
+  };
+  assert.deepEqual(pendingApprovals(state.missions.m).map((p) => p.key), ["final-0", "final-1", "proveedores_compras-1"]);
+  state = reducer(state, ["approve", { id: "m", key: "final-0", value: "ok" }]);
+  assert.deepEqual(pendingApprovals(state.missions.m).map((p) => p.key), ["final-1", "proveedores_compras-1"]);
 });

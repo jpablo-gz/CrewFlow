@@ -76,7 +76,7 @@ export function simulationTask(agentId, need = "") {
 
 // Vistas del lienzo de muestra: como las del modelo, toman toda cifra de window.DATA.
 const KPI = `<style>.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.k div{background:var(--cf-soft);border-radius:10px;padding:8px 10px}.k small{display:block;color:var(--cf-muted);font-size:12px}.k b{font-size:17px}.n{font-size:12px;color:var(--cf-muted);margin:8px 0}label{display:block;margin:10px 0 4px;color:var(--cf-muted);font-size:13px}select{width:100%;padding:6px;border:1px solid var(--cf-line);border-radius:8px;font:inherit;background:#fff}</style>`;
-const demoLienzos = {
+export const demoLienzos = {
   analista_financiero: { titulo: "¿Y si cambias el precio?", html: `${KPI}
 <label for="p">Producto</label><select id="p"></select>
 <label for="s">Cambio de precio: <b id="sv"></b></label><input id="s" type="range" min="-30" max="30" step="5" value="0">
@@ -125,7 +125,6 @@ export function simulationDeliverable({ agentId, need, profile }) {
     datos_usados: [], supuestos: [], fuentes: [], preguntas_pendientes: [],
     decisiones_para_aprobar: [],
     solicitar_especialista: { agente_id: "ninguno", motivo: "", mision: "" },
-    ...(demoLienzos[agentId] && { lienzo: demoLienzos[agentId] }),
   };
 }
 
