@@ -1,17 +1,14 @@
 // Servidor local de CrewFlow: sirve la interfaz y transmite el avance de cada misión (SSE).
 import http from "node:http";
 import fs from "node:fs";
-import { BusinessSchema } from "./src/business.mjs";
-import {
-  rememberPreparation,
-  consumePreparation,
-} from "./src/preparations.mjs";
+import { BusinessSchema, hasBusinessBasics } from "./src/business.mjs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
-import { runMission, prepareMission } from "./src/contractor.mjs";
+import { runMission } from "./src/contractor.mjs";
 import { publicCatalog, AREAS, byId } from "./src/catalog.mjs";
 import { structuredCall, Anthropic, MODEL } from "./src/llm.mjs";
+import { demoCall } from "./src/demo.mjs";
 
 try {
   process.loadEnvFile();
@@ -28,13 +25,18 @@ const MIME = {
   ".css": "text/css",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".woff2": "font/woff2",
   ".json": "application/json",
 };
 
-const CONFIGURED = !!process.env.ANTHROPIC_API_KEY;
-const mode = CONFIGURED ? "claude" : "pending";
+// Sin clave se puede probar el flujo; 1 fuerza demo y 0 lo deshabilita.
+const DEMO = process.env.CREWFLOW_DEMO === "1" ||
+  (!process.env.ANTHROPIC_API_KEY && process.env.CREWFLOW_DEMO !== "0");
+const CONFIGURED = !DEMO && !!process.env.ANTHROPIC_API_KEY;
+const mode = DEMO ? "demo" : CONFIGURED ? "claude" : "pending";
 const catalogResponse = JSON.stringify({
+  missionProtocol: "direct-v1",
   areas: AREAS,
   agentes: publicCatalog(),
   modo: mode,
@@ -110,11 +112,8 @@ async function handleRequest(req, res) {
     return res.end(catalogResponse);
   }
 
-  if (
-    req.method === "POST" &&
-    ["/api/mission", "/api/prepare"].includes(url.pathname)
-  ) {
-    if (!CONFIGURED) {
+  if (req.method === "POST" && url.pathname === "/api/mission") {
+    if (!CONFIGURED && !DEMO) {
       res.writeHead(503);
       return res.end(
         "Configuración pendiente. Define ANTHROPIC_API_KEY en el servidor y reinicia CrewFlow.",
@@ -133,69 +132,43 @@ async function handleRequest(req, res) {
       res.writeHead(400);
       return res.end("Solicitud JSON inválida.");
     }
-    let prepared;
-    if (url.pathname === "/api/prepare") {
-      const need = typeof input?.need === "string" ? input.need.trim() : "";
-      const parsed = BusinessSchema.safeParse(input?.profile);
-      const agentId = input?.agentId;
-      if (
-        !need ||
-        need.length > 2000 ||
-        !parsed.success ||
-        (agentId && !Object.hasOwn(byId, agentId)) ||
-        !Array.isArray(input.answers ?? [])
-      ) {
-        res.writeHead(400);
-        return res.end("Revisa la misión y el perfil del negocio.");
-      }
-      const controller = new AbortController();
-      res.once("close", () => controller.abort());
-      try {
-        const profile = parsed.data;
-        const answers = input.answers ?? [];
-        if (JSON.stringify(answers).length > 20000) {
-          res.writeHead(400);
-          return res.end("Las respuestas son demasiado extensas.");
-        }
-        const result = await prepareMission({
-          need,
-          profile,
-          answers,
-          agentId,
-          llm: structuredCall,
-          signal: controller.signal,
-        });
-        const token = result.plan
-          ? rememberPreparation({
-              need,
-              profile,
-              answers,
-              agentId,
-              plan: result.plan,
-            })
-          : null;
-        res.writeHead(200, { "content-type": "application/json" });
-        return res.end(
-          JSON.stringify({ ...result, token, modo: mode, profile }),
-        );
-      } catch (err) {
-        if (res.destroyed) return;
-        res.writeHead(502);
-        return res.end(friendlyError(err));
-      }
-    }
-    try {
-      prepared = consumePreparation(input?.token, input?.selected);
-    } catch (err) {
+    const need = typeof input?.need === "string" ? input.need.trim() : "";
+    const parsed = BusinessSchema.safeParse(input?.profile);
+    const agentId = input?.agentId;
+    const answers = input?.answers ?? [];
+    if (
+      !need ||
+      need.length > 2000 ||
+      !parsed.success ||
+      !hasBusinessBasics(parsed.data) ||
+      (agentId && !Object.hasOwn(byId, agentId)) ||
+      !Array.isArray(answers) ||
+      JSON.stringify(answers).length > 20000
+    ) {
       res.writeHead(400);
-      return res.end(err.message);
+      return res.end("Revisa la petición y los datos del negocio.");
     }
-    const { profile, answers, plan, agentId } = prepared;
-    const need = answers.length
-      ? prepared.need +
-        "\n\nAclaraciones del usuario: " +
-        JSON.stringify(answers)
-      : prepared.need;
+    const profile = parsed.data;
+    const fullNeed = answers.length
+      ? need + "\nContexto de la revisión: " + JSON.stringify(answers)
+      : need;
+    const plan = agentId
+      ? {
+          interpretacion: need,
+          resultado_esperado: byId[agentId].formato_resultado,
+          presupuesto: null,
+          equipo: [
+            {
+              agente_id: agentId,
+              mision: need,
+              entregable_esperado: byId[agentId].formato_resultado,
+              depende_de: [],
+            },
+          ],
+          no_contratados: [],
+          supuestos: [],
+        }
+      : undefined;
     res.writeHead(200, {
       "content-type": "text/event-stream; charset=utf-8",
       "cache-control": "no-cache, no-transform",
@@ -210,12 +183,13 @@ async function handleRequest(req, res) {
     const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), 15000);
 
     try {
+      emit("execution_mode", { modo: mode, simulationVersion: DEMO ? 2 : null });
       await runMission({
-        need,
+        need: fullNeed,
         profile,
         approvedPlan: plan,
         solo: !!agentId,
-        llm: structuredCall,
+        llm: DEMO ? demoCall : structuredCall,
         emit,
         signal: controller.signal,
       });

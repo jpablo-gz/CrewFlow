@@ -50,7 +50,7 @@ const listen = (server) =>
   );
 
 test(
-  "servidor y SDK ejecutan preparación, confirmación y especialistas con un proveedor HTTP controlado",
+  "servidor y SDK ejecutan selección automática y especialistas con un proveedor HTTP controlado",
   { timeout: 20000 },
   async () => {
     const requests = [];
@@ -91,6 +91,8 @@ test(
         ...process.env,
         PORT: String(port),
         ANTHROPIC_API_KEY: "test-only-key",
+        CREWFLOW_DEMO: "0",
+        CREWFLOW_DEMO: "0",
         ANTHROPIC_BASE_URL: `http://127.0.0.1:${providerPort}`,
       },
       stdio: "pipe",
@@ -106,6 +108,7 @@ test(
         try {
           const res = await fetch(base + "/api/catalog");
           if (res.ok) {
+            assert.equal((await res.json()).missionProtocol, "direct-v1");
             ready = true;
             break;
           }
@@ -124,46 +127,41 @@ test(
         nombre: "Estudio de diseño",
         tipo: "Servicios",
       };
-      const preparedResponse = await post("/api/prepare", {
+      profile.etapa = "Idea";
+      const execution = await post("/api/mission", {
         need: "Ayúdame con mensajes para nuevos clientes",
         profile,
-      });
-      const prepared = await preparedResponse.json();
-      assert.equal(preparedResponse.status, 200, JSON.stringify(prepared));
-      assert.equal(prepared.profile.nombre, "Estudio de diseño");
-      assert.equal(requests.length, 2);
-      assert.ok(!requests.some((r) => "fallbacks" in r));
-      const execution = await post("/api/mission", {
-        token: prepared.token,
-        selected: ["investigador_clientes", "creador_contenido"],
       });
       const stream = await execution.text();
       assert.equal(execution.status, 200, stream);
       assert.equal((stream.match(/event: entregable\n/g) || []).length, 2);
       assert.match(stream, /event: final/);
-      assert.equal(requests.length, 5);
+      assert.equal(requests.length, 4);
       assert.equal(
         requests.filter((r) => r.output_config.format.schema.properties.resumen)
           .length,
         2,
       );
-      assert.match(requests[2].messages[0].content, /Estudio de diseño/);
+      assert.match(requests[1].messages[0].content, /Estudio de diseño/);
       assert.ok(
         !requests.some((r) => JSON.stringify(r).includes("Café Brújula")),
       );
       assert.equal(
-        (
-          await post("/api/mission", {
-            token: prepared.token,
-            selected: ["creador_contenido"],
-          })
-        ).status,
+        (await post("/api/mission", { need: "Petición sin perfil" })).status,
         400,
       );
       assert.equal(
-        (await post("/api/mission", { need: "Payload sin confirmar" })).status,
-        400,
+        (await post("/api/prepare", { need: "Ruta retirada" })).status,
+        404,
       );
+      const before = requests.length;
+      const individual = await post("/api/mission", {
+        need: "Redacta un mensaje",
+        profile,
+        agentId: "creador_contenido",
+      });
+      assert.match(await individual.text(), /event: final/);
+      assert.equal(requests.length - before, 1);
     } finally {
       app.kill("SIGTERM");
       await new Promise((resolve) => {

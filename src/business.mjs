@@ -3,7 +3,9 @@ const text = z.string().max(4000).default("");
 const number = z.number().finite().nonnegative().nullable().default(null);
 const list = z.array(z.string().max(2000)).max(100).default([]);
 export const BusinessSchema = z.object({
+  id: z.string().max(128).default(""),
   nombre: text,
+  oferta: text,
   tipo: text,
   etapa: text,
   ubicacion: text,
@@ -100,3 +102,32 @@ export const BusinessSchema = z.object({
   temporada: text,
 });
 export const emptyBusiness = () => BusinessSchema.parse({});
+
+export const normalizedIdentity = (value = "") =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+export const businessIdentity = (profile) =>
+  profile
+    ? `${normalizedIdentity(profile.nombre)}|${normalizedIdentity(profile.tipo)}`
+    : "";
+export const hasBusinessBasics = (profile) =>
+  Boolean(
+    profile?.nombre?.trim() && profile?.tipo?.trim() && profile?.etapa?.trim(),
+  );
+export function businessQuestions(profile) {
+  const stage = normalizedIdentity(profile?.etapa);
+  const sector = normalizedIdentity(profile?.tipo);
+  return {
+    ready: hasBusinessBasics(profile),
+    idea: /idea|validaci/.test(stage),
+    established: /crecimiento|consolid|madur|expansi/.test(stage),
+    services:
+      /servicio|educaci|tecnolog|salud|creativ|consult|arquitect|diseno/.test(
+        sector,
+      ),
+  };
+}

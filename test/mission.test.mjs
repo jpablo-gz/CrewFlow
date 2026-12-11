@@ -10,9 +10,8 @@ import {
   PlanSchema,
   DeliverableSchema,
   IntegrationSchema,
-  IntakeSchema,
 } from "../src/schemas.mjs";
-import { startMission } from "../web/src/lib/mission.js";
+import { detectMode, startMission } from "../web/src/lib/mission.js";
 
 const assignment = (agente_id, depende_de = []) => ({
   agente_id,
@@ -92,12 +91,7 @@ test("cálculos financieros con datos explícitos del perfil", () => {
 });
 
 test("los esquemas se convierten al formato del proveedor", () => {
-  for (const schema of [
-    PlanSchema,
-    DeliverableSchema,
-    IntegrationSchema,
-    IntakeSchema,
-  ])
+  for (const schema of [PlanSchema, DeliverableSchema, IntegrationSchema])
     assert.ok(zodOutputFormat(schema));
 });
 
@@ -181,6 +175,40 @@ test("un flujo SSE incompleto no se presenta como misión terminada", async (t) 
     startMission("Propuesta", () => {}, "server"),
     /antes de completar/,
   );
+});
+
+test("el envío se habilita solo con el protocolo actual y una IA configurada", async (t) => {
+  let catalog;
+  t.mock.method(globalThis, "fetch", async () => Response.json(catalog));
+  for (catalog of [
+    { modo: "demo", modelo: null },
+    { modo: "claude", modelo: "test" },
+    { missionProtocol: "direct-v1", modo: "desconocido" },
+  ]) {
+    const mode = await detectMode();
+    assert.equal(mode.modo, "pending");
+    assert.match(mode.message, /desactualizado/);
+  }
+  catalog = { missionProtocol: "direct-v1", modo: "pending", modelo: null };
+  assert.match((await detectMode()).message, /ANTHROPIC_API_KEY/);
+  catalog = { missionProtocol: "direct-v1", modo: "claude", modelo: "test" };
+  assert.equal((await detectMode()).modo, "claude");
+  catalog = { missionProtocol: "direct-v1", modo: "demo", modelo: null };
+  assert.equal((await detectMode()).modo, "demo");
+});
+
+test("una publicación estática ofrece demo local sin llamar a la API de misiones", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response("No encontrado", { status: 404 }));
+  const mode = await detectMode();
+  assert.equal(mode.modo, "demo");
+  assert.equal(mode.transport, "demo");
+});
+
+test("la falta de conexión se distingue de la falta de configuración", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => { throw new TypeError("fetch failed"); });
+  const mode = await detectMode();
+  assert.equal(mode.modo, "pending");
+  assert.match(mode.message, /conectar con el servidor/);
 });
 
 test("el catálogo conserva quince especialistas con contextos propios", () => {

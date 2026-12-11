@@ -139,13 +139,13 @@ La interfaz debe mostrar el trabajo realizado sin exponer razonamientos internos
 
 ## Flujo principal
 
-La persona configura su negocio con los datos que conoce, describe una misión y responde las preguntas indispensables. El Contratista propone un equipo que la persona puede ajustar y confirmar. Cada especialista produce un resultado separado y el Contratista integra el trabajo para revisión.
+La persona configura nombre, sector y etapa y completa los datos pertinentes. Al describir una petición, el Contratista selecciona y ejecuta al equipo automáticamente. Cada especialista produce un resultado separado y el Contratista integra el trabajo para revisión.
 
 ## Alcance de la primera versión
 
 - Perfil editable para productos o servicios, con datos opcionales.
 - Quince especialistas con herramientas e instrucciones propias.
-- Preparación de misiones, confirmación del equipo y ejecución según dependencias.
+- Selección automática del equipo y ejecución según dependencias.
 - Historial, entregables y decisiones persistentes en el navegador.
 - Interfaz con tipografía Inter, formulario compacto y acceso a misiones recientes.
 - Integración del proveedor de IA desde el servidor con una clave propia.
@@ -167,10 +167,10 @@ Una persona sin experiencia técnica puede explicar una necesidad de negocio y v
 ## Estado de la primera versión funcional
 
 - Perfil vacío con configuración inicial, edición y datos opcionales. Productos o servicios, moneda, clientes, recursos, restricciones y datos numéricos se guardan en el navegador.
-- Quince especialistas independientes con instrucciones, contexto y herramientas delimitadas. El Contratista revisa faltantes, pide aclaraciones y solicita confirmación del equipo antes de ejecutar.
+- Quince especialistas independientes con instrucciones, contexto y herramientas delimitadas. El Contratista selecciona al equipo y ejecuta la petición sin confirmación intermedia. Los datos faltantes se señalan en el resultado.
 - Misiones, resultados individuales, decisiones y revisiones se conservan. Cada misión guarda una copia del perfil utilizado. Se pueden exportar entregables Markdown y una copia de los datos JSON.
 - Visualizaciones de costos, ventas históricas, existencias, distribución de gastos, embudo de ventas y cronograma. La falta de datos se presenta explícitamente.
-- La ejecución requiere ANTHROPIC_API_KEY del servidor.
+- La ejecución real requiere ANTHROPIC_API_KEY del servidor. Sin clave, el demo genérico permite probar selección automática, dependencias, diagrama y entregable simulado con el perfil actual. La publicación estática incluye el mismo coordinador para probarlo desde sus propios archivos.
 - La mascota aprobada representa al Contratista y la marca del producto. Los especialistas conservan sus colores.
 
 ## Validación y trabajo pendiente
@@ -179,3 +179,11 @@ Una persona sin experiencia técnica puede explicar una necesidad de negocio y v
 - Para uso compartido, implementar cuentas, almacenamiento del servidor y sincronización entre dispositivos.
 - Incorporar restauración de copias JSON y trabajos que continúen ejecutándose tras cerrar el navegador.
 - Los cambios de inventario se registran manualmente con validación determinista. Las recomendaciones de especialistas requieren revisión del usuario.
+
+## Vista de trabajo
+
+La misión muestra el diagrama del proceso. Cada nodo permite consultar su tarea y un resumen mediante cursor, teclado o toque. El resultado integrado aparece debajo al completar la ejecución.
+
+El entregable se muestra directamente, sin paneles de información auxiliar ni repetir la petición o el trabajo de los especialistas. El diagrama conserva la distribución y retícula de la primera versión y anima entradas, transiciones y conexiones activas. La simulación se identifica una vez en la navegación.
+
+El formulario comienza con nombre, sector y etapa. Una idea incluye oferta y validación, mientras que las operaciones y los históricos se habilitan según etapa y sector. Las misiones y entregables se filtran por el negocio actual para evitar reutilizar contenido de perfiles anteriores.

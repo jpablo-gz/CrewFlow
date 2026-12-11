@@ -4,7 +4,7 @@
 import { paybackUnits, productEconomics, cashFlowProjection, breakEven } from "./finance.mjs";
 import { demandForecast, metricsSnapshot } from "./analytics.mjs";
 
-const basico = (p) => ({ nombre: p.nombre, tipo: p.tipo, etapa: p.etapa, ubicacion: p.ubicacion, moneda: p.moneda, recursos:p.recursos, restricciones:p.restricciones });
+const basico = (p) => ({ nombre: p.nombre, oferta:p.oferta, tipo: p.tipo, etapa: p.etapa, ubicacion: p.ubicacion, moneda: p.moneda, recursos:p.recursos, restricciones:p.restricciones });
 
 export const AREAS = ["Investigación", "Análisis", "Planeación", "Estrategia", "Producto", "Finanzas", "Ventas", "Marketing", "Clientes", "Operaciones"];
 

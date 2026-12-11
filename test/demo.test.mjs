@@ -1,0 +1,112 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { createDemoCall } from "../src/demo.mjs";
+import { runMission } from "../src/contractor.mjs";
+import { emptyBusiness } from "../src/business.mjs";
+import { PlanSchema } from "../src/schemas.mjs";
+import { simulationResult } from "../src/demo-content.mjs";
+import { reducer, saveState, loadState, businessState } from "../web/src/lib/store.js";
+
+const profile = { ...emptyBusiness(), id: "demo-current", nombre: "Taller Horizonte", tipo: "Servicios", etapa: "Idea" };
+
+test("demo selecciona equipos acotados y entrega resultados del negocio actual", async () => {
+  const llm = createDemoCall({ delay: 0 });
+  const manyTopics = await llm({ schema: PlanSchema, context: { need: "campaña, precio, caja, mercado, embudo, fidelidad, proceso, pronóstico, proveedor, producto nuevo, métricas, post", profile } });
+  assert.ok(manyTopics.equipo.length <= 5);
+  const events = [];
+  const out = await runMission({ need: "Ayúdame a organizar mi negocio", profile, llm, emit: (type, data) => events.push([type, data]) });
+  assert.equal(out.equipo.length, 3);
+  assert.ok(out.equipo.some((t) => t.depende_de.length));
+  assert.equal(out.final.titulo, "Plan de trabajo");
+  assert.match(out.final.resultado_principal, /Prioriza/);
+  assert.deepEqual(out.final.acciones, []);
+  assert.ok(!/demo|especialista|revisar el ejemplo/i.test(JSON.stringify(out.final)));
+  assert.ok(!JSON.stringify(out).includes("Café Brújula"));
+  for (const result of Object.values(out.resultados)) {
+    assert.ok(!/demo/i.test(result.resumen));
+    assert.deepEqual(result.fuentes, []);
+  }
+  const completed = events.filter(([type]) => type === "entregable").map(([, data]) => data.agente_id);
+  assert.deepEqual(completed, ["investigador_clientes", "disenador_oferta", "planificador_operaciones"]);
+  assert.equal(events.filter(([type]) => type === "final").length, 1);
+});
+
+test("cancelar el demo interrumpe la espera sin entregar un resultado final", async () => {
+  const controller = new AbortController();
+  const events = [];
+  const execution = runMission({ need: "Mejora mi oferta", profile, signal: controller.signal, llm: createDemoCall({ delay: 100 }), emit: (type) => events.push(type) });
+  controller.abort();
+  await assert.rejects(execution, { name: "AbortError" });
+  assert.ok(!events.includes("final"));
+});
+
+test("las simulaciones nuevas persisten y se aíslan por negocio", (t) => {
+  const values = new Map();
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) } });
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+    else delete globalThis.localStorage;
+  });
+  let state = reducer({ missions: {}, order: [] }, ["create", { id: "simulation", need: "Prueba", profile, modo: "demo", simulationVersion: 1 }]);
+  state = reducer(state, ["event", { id: "simulation", type: "final", data: { titulo: "(Demo) Propuesta", resultado_principal: "Simulación" } }]);
+  state = reducer(state, ["event", { id: "simulation", type: "done", data: {} }]);
+  saveState(state);
+  const restored = loadState();
+  assert.ok(restored.missions.simulation.final);
+  assert.equal(restored.missions.simulation.simulationVersion, 2);
+  assert.equal(restored.missions.simulation.final.titulo, "Plan de trabajo");
+  assert.deepEqual(businessState(restored, profile).order, ["simulation"]);
+  assert.deepEqual(businessState(restored, { ...profile, id: "other" }).order, []);
+});
+
+test("servidor sin clave ejecuta el demo completo por SSE sin proveedor", { timeout: 15000 }, async () => {
+  const reservation = http.createServer();
+  await new Promise((resolve) => reservation.listen(0, "127.0.0.1", resolve));
+  const port = reservation.address().port;
+  await new Promise((resolve) => reservation.close(resolve));
+  const app = spawn(process.execPath, ["server.mjs"], {
+    cwd: new URL("..", import.meta.url),
+    env: { ...process.env, PORT: String(port), ANTHROPIC_API_KEY: "", CREWFLOW_DEMO: "", ANTHROPIC_BASE_URL: "http://127.0.0.1:1" },
+    stdio: "ignore",
+  });
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    let catalog;
+    for (let i = 0; i < 60; i++) {
+      try { catalog = await fetch(base + "/api/catalog").then((r) => r.json()); break; } catch {}
+      await delay(50);
+    }
+    assert.equal(catalog?.modo, "demo");
+    assert.equal(catalog.missionProtocol, "direct-v1");
+    const res = await fetch(base + "/api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ need: "Ayúdame a organizar mi negocio", profile }) });
+    const stream = await res.text();
+    assert.equal(res.status, 200);
+    assert.match(stream, /event: execution_mode\ndata: .*"modo":"demo"/);
+    assert.equal((stream.match(/event: entregable\n/g) || []).length, 3);
+    assert.match(stream, /event: final/);
+    assert.match(stream, /Plan de trabajo/);
+    assert.match(stream, /"simulationVersion":2/);
+    assert.ok(!stream.includes("event: error"));
+  } finally {
+    app.kill();
+    if (app.exitCode === null) await new Promise((resolve) => app.once("exit", resolve));
+  }
+});
+
+test("el entregable financiero conserva cifras del perfil sin inventar un beneficio neto", () => {
+  const business = { ...profile, moneda: "MXN", finanzas: { ...profile.finanzas, comision_tarjeta_pct: 0 }, productos: [{ id: "p", nombre: "Producto", precio: 300, costo_ingredientes: 150, empaque: 0, ventas_semana: null }] };
+  const result = simulationResult({ need: "Revisa mi margen y envío", profile: business });
+  assert.match(result.resultado_principal, /Producto.*150 MXN/);
+  assert.match(result.resultado_principal, /antes de gastos fijos/);
+  assert.match(result.resultado_principal, /no se consultaron precios actuales/);
+});
+
+test("una solicitud de contenido recibe el texto, sin narrar el trabajo de los agentes", () => {
+  const result = simulationResult({ need: "Escribe un post para redes", profile: { ...profile, oferta: "Asesoría para ordenar tus procesos" } });
+  assert.match(result.resultado_principal, /Asesoría para ordenar tus procesos/);
+  assert.ok(!/demo|investigador|siguientes pasos|petición:/i.test(result.resultado_principal));
+});

@@ -6,16 +6,18 @@ import Missions from "./pages/Missions.jsx";
 import MissionDetail from "./pages/MissionDetail.jsx";
 import Team, { AgentDetail } from "./pages/Team.jsx";
 import Deliverables, { DeliverableDetail } from "./pages/Deliverables.jsx";
-import { detectMode, startMission, prepareMission } from "./lib/mission.js";
+import { detectMode, startMission } from "./lib/mission.js";
 import { navigate, useRoute } from "./lib/router.js";
 import {
   agentStatus,
+  businessState,
   loadState,
   pendingApprovals,
   reducer,
   saveState,
 } from "./lib/store.js";
 import { loadProfile, saveProfile, emptyBusiness } from "./lib/profile.js";
+import { businessIdentity, hasBusinessBasics } from "../../src/business.mjs";
 import { CATALOG } from "./lib/agents.js";
 
 const Business = lazy(() => import("./pages/Business.jsx"));
@@ -49,40 +51,22 @@ export default function App() {
     }
   }, [state]);
 
-  const missions = state.order.map((id) => state.missions[id]);
+  const activeState = businessState(state, profile);
+  const missions = activeState.order.map((id) => activeState.missions[id]);
   const running =
     missions.find((m) => ["running", "preparing"].includes(m.phase)) || null;
 
   const emitFor = (id, controller) => (type, data) => {
     if (!controller.signal.aborted) dispatch(["event", { id, type, data }]);
   };
-  const prepare = async (m, answers = m.answers || []) => {
-    if (request.current || !mode || mode.modo === "pending") return;
-    const controller = new AbortController();
-    request.current = { id: m.id, controller };
-    const emit = emitFor(m.id, controller);
-    const context = m.phase === "information" ? profile : m.profile;
-    emit("preparing", { answers, profile: context });
-    try {
-      const result = await prepareMission(
-        { need: m.need, profile: context, answers, agentId: m.agentId },
-        controller.signal,
-      );
-      emit("prepared", result);
-    } catch (error) {
-      emit("error", {
-        mensaje: error.message || "No se pudo preparar la misión.",
-      });
-    } finally {
-      if (request.current?.id === m.id) request.current = null;
-    }
-  };
   const start = (need, agentId, previous) => {
-    if (request.current || !mode || mode.modo === "pending") return;
+    if (request.current || !["claude", "demo"].includes(mode?.modo)) return;
     const id = crypto.randomUUID();
     const m = {
       id,
       need,
+      modo: mode.modo,
+      simulationVersion: mode.modo === "demo" ? 2 : null,
       profile: structuredClone(profile || emptyBusiness()),
       agentId,
       revisionOf: previous?.id,
@@ -102,18 +86,20 @@ export default function App() {
     };
     dispatch(["create", m]);
     navigate(`/misiones/${id}`);
-    void prepare(m);
+    void execute(m);
   };
-  const execute = async (m, selected) => {
-    if (request.current || !mode || mode.modo === "pending") return;
+  const execute = async (m) => {
+    if (request.current || !["claude", "demo"].includes(mode?.modo)) return;
     const controller = new AbortController();
     request.current = { id: m.id, controller };
     const emit = emitFor(m.id, controller);
     emit("execute", {});
     try {
       await startMission(m.need, emit, mode.transport, controller.signal, {
-        token: m.token,
-        selected,
+        need: m.need,
+        profile: m.profile,
+        agentId: m.agentId,
+        answers: m.answers,
       });
       emit("done", {});
     } catch (error) {
@@ -132,11 +118,22 @@ export default function App() {
     dispatch(["event", { id, type: "cancel", data: {} }]);
   };
 
+  const updateProfile = (value) => {
+    const next = saveProfile(value);
+    if (
+      request.current &&
+      (next.id !== profile?.id ||
+        businessIdentity(next) !== businessIdentity(profile))
+    )
+      cancel(request.current.id);
+    setProfile(next);
+  };
+
   const approve = (id, key, value) => dispatch(["approve", { id, key, value }]);
 
   const pending = missions.reduce((n, m) => n + pendingApprovals(m).length, 0);
   const working = CATALOG.filter(
-    (a) => agentStatus(a.id, state).k === "active",
+    (a) => agentStatus(a.id, activeState).k === "active",
   ).length;
   const badges = {
     misiones: running ? { n: 1, k: "active" } : null,
@@ -149,7 +146,7 @@ export default function App() {
     <Home
       running={running}
       recent={missions.filter((m) => m !== running).slice(0, 3)}
-      ready={!!mode && mode.modo !== "pending"}
+      ready={["claude", "demo"].includes(mode?.modo)}
       mode={mode}
       onStart={start}
       onCancel={cancel}
@@ -160,17 +157,9 @@ export default function App() {
     page = a ? (
       <MissionDetail
         key={a}
-        m={state.missions[a]}
-        onCancel={cancel}
+        m={activeState.missions[a]}
         onApprove={approve}
-        onPrepare={(m, answers) => {
-          if (m.phase === "error" || m.phase === "canceled")
-            start(m.need, m.agentId, m);
-          else void prepare(m, answers);
-        }}
-        onExecute={execute}
-        onRevise={(need) => start(need, undefined, state.missions[a])}
-        ready={!!mode && mode.modo !== "pending" && !running}
+        onRetry={(m) => start(m.need, m.agentId, m)}
       />
     ) : (
       <Missions
@@ -178,7 +167,7 @@ export default function App() {
         onExport={() =>
           download(
             "crewflow-respaldo.json",
-            JSON.stringify({ profile, state }, null, 2),
+            JSON.stringify({ profile, state: activeState }, null, 2),
             "application/json",
           )
         }
@@ -189,30 +178,31 @@ export default function App() {
       <AgentDetail
         key={a}
         id={a}
-        state={state}
-        ready={!!mode && mode.modo !== "pending" && !running}
+        state={activeState}
+        ready={["claude", "demo"].includes(mode?.modo) && !running}
         onRun={(need) => start(need, a)}
       />
     ) : (
-      <Team state={state} />
+      <Team state={activeState} />
     );
   else if (section === "negocio")
     page = (
       <Business
+        key={profile?.id || "new"}
         profile={profile}
-        onSave={(value) => setProfile(saveProfile(value))}
+        onSave={updateProfile}
       />
     );
   else if (section === "entregables")
     page = a ? (
       <DeliverableDetail
         key={a + b}
-        m={state.missions[a]}
+        m={activeState.missions[a]}
         dkey={b}
         onApprove={approve}
       />
     ) : (
-      <Deliverables state={state} />
+      <Deliverables state={activeState} />
     );
   else page = home;
 
@@ -232,18 +222,25 @@ export default function App() {
           {storageError}
         </p>
       )}
-      <Suspense fallback={<p role="status" className="configNotice">Abriendo el perfil…</p>}>
-      {!profile ? (
-        <Business
-          onboarding
-          onSave={(value) => {
-            setProfile(saveProfile(value));
-            navigate("/");
-          }}
-        />
-      ) : (
-        page
-      )}
+      <Suspense
+        fallback={
+          <p role="status" className="configNotice">
+            Abriendo el perfil…
+          </p>
+        }
+      >
+        {!hasBusinessBasics(profile) ? (
+          <Business
+            onboarding
+            profile={profile}
+            onSave={(value) => {
+              updateProfile(value);
+              navigate("/");
+            }}
+          />
+        ) : (
+          page
+        )}
       </Suspense>
     </Shell>
   );

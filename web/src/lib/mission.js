@@ -1,23 +1,38 @@
 // Transporte de misiones mediante la API del servidor.
+const demoMode = (transport) => ({ transport, modo: "demo", modelo: null,
+  message: "Modo demo · Resultados simulados para probar el flujo, sin IA ni consultas externas." });
+
 export async function detectMode() {
   try {
     const r = await fetch("api/catalog", { signal: AbortSignal.timeout(2500) });
-    if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new Error();
+    // Una publicación estática puede probar el mismo flujo desde sus propios archivos.
+    if (r.status === 404 || (r.ok && !(r.headers.get("content-type") || "").includes("json"))) return demoMode("demo");
+    if (!r.ok) throw new Error();
     const j = await r.json();
+    if (j.missionProtocol !== "direct-v1" || !["claude", "demo", "pending"].includes(j.modo)) {
+      return { transport: "server", modo: "pending", modelo: null,
+        message: "El servidor está desactualizado. Reinicia CrewFlow para cargar el flujo actual de trabajo." };
+    }
+    if (j.modo === "pending") {
+      return { transport: "server", modo: "pending", modelo: null,
+        message: "Falta conectar la IA. Configura ANTHROPIC_API_KEY en el archivo .env del servidor y reinicia CrewFlow." };
+    }
+    if (j.modo === "demo") {
+      return demoMode("server");
+    }
     return { transport: "server", modo: j.modo, modelo: j.modelo };
   } catch {
-    return { transport: "server", modo: "pending", modelo: null };
+    return { transport: "server", modo: "pending", modelo: null,
+      message: "No se pudo conectar con el servidor de CrewFlow. Comprueba que esté iniciado y recarga la página." };
   }
 }
 
-export async function prepareMission(input, signal) {
-  const res = await fetch('api/prepare',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input),signal});
-  if (!res.ok) throw new Error(await res.text());
-  return res.json();
-}
-
-export async function startMission(need, onEvent, transport, signal, preparation) {
-  const res = await fetch("api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(preparation ?? {need}), signal });
+export async function startMission(need, onEvent, transport, signal, input) {
+  if (transport === "demo") {
+    const { runBrowserDemo } = await import("./demo.js");
+    return runBrowserDemo(input ?? { need }, onEvent, signal);
+  }
+  const res = await fetch("api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input ?? {need}), signal });
   if (!res.ok) throw new Error(await res.text());
   if (!res.body || !res.headers.get("content-type")?.includes("text/event-stream")) {
     throw new Error("El servidor no envió el progreso de la misión.");

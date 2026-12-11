@@ -1,10 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyBusiness, BusinessSchema } from "../src/business.mjs";
-import { catalog } from "../src/catalog.mjs";
-import { prepareMission, runMission } from "../src/contractor.mjs";
 import {
-  IntakeSchema,
+  emptyBusiness,
+  BusinessSchema,
+  businessQuestions,
+} from "../src/business.mjs";
+import { catalog } from "../src/catalog.mjs";
+import { runMission } from "../src/contractor.mjs";
+import {
   PlanSchema,
   DeliverableSchema,
   IntegrationSchema,
@@ -17,10 +20,12 @@ import {
 } from "../src/finance.mjs";
 import { demandForecast } from "../src/analytics.mjs";
 import {
-  rememberPreparation,
-  consumePreparation,
-} from "../src/preparations.mjs";
-import { reducer, loadState, saveState } from "../web/src/lib/store.js";
+  reducer,
+  loadState,
+  saveState,
+  businessState,
+  allDeliverables,
+} from "../web/src/lib/store.js";
 
 const task = (agente_id, depende_de = []) => ({
   agente_id,
@@ -58,6 +63,34 @@ const final = {
   ajustes_de_coherencia: [],
 };
 
+test("entregables agrupa contenido repetido sin borrar misiones ni duplicar el resultado de un especialista", () => {
+  const mission = {
+    need: "Revisar margen", modo: "demo", profile: { ...emptyBusiness(), id: "business" },
+    team: [task("analista_financiero"), task("analista_financiero"), task("planificador_operaciones")],
+    final: { ...final, resultado_principal: "Margen de 150 por unidad" },
+    entregables: {
+      analista_financiero: { ...result, entregable: "Margen de 150 por unidad  " },
+      planificador_operaciones: { ...result, entregable: "Asignar capacidad de producción" },
+    },
+  };
+  const state = { order: ["new", "old", "new"], missions: { new: { ...mission, id: "new" }, old: { ...mission, id: "old" } } };
+  const list = allDeliverables(state);
+  assert.deepEqual(list.map((d) => d.key), ["resultado", "planificador_operaciones"]);
+  assert.ok(list.every((d) => d.mission.id === "new"));
+  assert.equal(Object.keys(state.missions).length, 2);
+
+  for (const variation of [
+    { need: "Otra petición" },
+    { profile: { ...mission.profile, id: "other-business" } },
+    { revisionOf: "new" },
+  ]) {
+    const changed = { ...state, missions: { ...state.missions, old: { ...state.missions.old, ...variation } } };
+    assert.equal(allDeliverables(changed).filter((d) => d.key === "resultado").length, 2);
+  }
+  const real = { ...state, missions: Object.fromEntries(Object.entries(state.missions).map(([id, m]) => [id, { ...m, modo: "claude" }])) };
+  assert.equal(allDeliverables(real).filter((d) => d.key === "resultado").length, 2);
+});
+
 test("un negocio vacío conserva datos desconocidos y los 15 contextos funcionan", () => {
   const profile = emptyBusiness();
   assert.equal(profile.finanzas.caja_disponible, null);
@@ -89,48 +122,86 @@ test("un negocio vacío conserva datos desconocidos y los 15 contextos funcionan
   );
 });
 
-test("preguntas indispensables se responden antes de crear el equipo", async () => {
-  let calls = 0;
-  const llm = async ({ schema, user }) => {
-    calls++;
-    if (schema === IntakeSchema)
-      return {
-        interpretacion: "Preparar una campaña",
-        preguntas: JSON.parse(user).respuestas.length
-          ? []
-          : [{ id: "publico", pregunta: "¿A qué público quieres llegar?" }],
-      };
-    return plan;
-  };
-  const first = await prepareMission({
-    need: "Una campaña",
+test("el Contratista elige y ejecuta el equipo sin confirmación", async () => {
+  const calls = [];
+  const events = [];
+  const out = await runMission({
+    need: "Preparar una campaña",
     profile: emptyBusiness(),
-    llm,
+    emit: (type, data) => events.push([type, data]),
+    llm: async (options) => {
+      calls.push(options.schema);
+      return options.schema === PlanSchema
+        ? plan
+        : options.schema === IntegrationSchema
+          ? final
+          : result;
+    },
   });
-  assert.equal(first.plan, undefined);
-  assert.equal(calls, 1);
-  const second = await prepareMission({
-    need: "Una campaña",
-    profile: emptyBusiness(),
-    llm,
-    answers: [
-      { pregunta: "Público", respuesta: "Profesionales independientes" },
-    ],
-  });
-  assert.equal(second.plan.equipo.length, 2);
-  assert.equal(calls, 3);
+  assert.equal(calls[0], PlanSchema);
+  assert.equal(
+    calls.filter((schema) => schema === DeliverableSchema).length,
+    2,
+  );
+  assert.ok(out.final);
+  assert.ok(!events.some(([type]) => type === "prepared"));
 });
 
-test("la confirmación conserva snapshot, ajusta equipo y consume token una vez", () => {
-  const profile = emptyBusiness();
-  const token = rememberPreparation({ need: "Campaña", profile, plan });
-  assert.throws(() => consumePreparation(token, ["desconocido"]), /Selecciona/);
-  const prepared = consumePreparation(token, ["creador_contenido"]);
-  assert.deepEqual(prepared.plan.equipo[0].depende_de, []);
-  assert.equal(prepared.profile.nombre, "");
-  assert.throws(
-    () => consumePreparation(token, ["creador_contenido"]),
-    /venció/,
+test("el cuestionario depende de etapa y sector", () => {
+  assert.equal(businessQuestions(emptyBusiness()).ready, false);
+  const base = {
+    ...emptyBusiness(),
+    nombre: "Estudio",
+    tipo: "Servicios creativos",
+    etapa: "Idea",
+  };
+  assert.deepEqual(businessQuestions(base), {
+    ready: true,
+    idea: true,
+    established: false,
+    services: true,
+  });
+  assert.equal(
+    businessQuestions({ ...base, etapa: "En crecimiento" }).established,
+    true,
+  );
+  assert.equal(
+    businessQuestions({ ...base, tipo: "Comercio" }).services,
+    false,
+  );
+});
+
+test("cada negocio consulta únicamente su propio historial, incluso registros antiguos sin identificador", () => {
+  const actual = {
+    ...emptyBusiness(),
+    id: "business-b",
+    nombre: "Estudio",
+    tipo: "Servicios creativos",
+    etapa: "Idea",
+  };
+  const same = { id: "same", businessId: "business-b", profile: actual };
+  const cafe = {
+    id: "coffee",
+    profile: { nombre: "Café Brújula", tipo: "Cafetería" },
+  };
+  const another = {
+    id: "other",
+    businessId: "business-a",
+    profile: { ...actual, id: "business-a" },
+  };
+  const legacy = {
+    id: "legacy",
+    profile: { nombre: "Estudio", tipo: "Servicios creativos" },
+  };
+  const state = {
+    order: ["coffee", "same", "other", "legacy"],
+    missions: { coffee: cafe, same, other: another, legacy },
+  };
+  assert.deepEqual(businessState(state, actual).order, ["same", "legacy"]);
+  assert.ok(state.missions.coffee);
+  assert.deepEqual(
+    businessState(state, { ...actual, nombre: "Otro proyecto" }).order,
+    [],
   );
 });
 
@@ -231,12 +302,19 @@ test("historial recupera decisiones y entregables e interrumpe tareas al recarga
       "approve",
       { id: "m1", key: "decision-1", value: "ok" },
     ]);
-    state = reducer(state, ['create',{id:'legacy-example',need:'Registro ficticio',profile:emptyBusiness()}]);
-    state.missions['legacy-example'].modo = 'demo';
+    state = reducer(state, [
+      "create",
+      {
+        id: "legacy-example",
+        need: "Registro ficticio",
+        profile: emptyBusiness(),
+      },
+    ]);
+    state.missions["legacy-example"].modo = "demo";
     saveState(state);
     const restored = loadState();
-    assert.deepEqual(restored.order,['m1']);
-    assert.equal(restored.missions['legacy-example'],undefined);
+    assert.deepEqual(restored.order, ["m1"]);
+    assert.equal(restored.missions["legacy-example"], undefined);
     assert.equal(restored.missions.m1.phase, "canceled");
     assert.equal(restored.missions.m1.approvals["decision-1"], "ok");
     assert.equal(
@@ -248,4 +326,35 @@ test("historial recupera decisiones y entregables e interrumpe tareas al recarga
       Object.defineProperty(globalThis, "localStorage", descriptor);
     else delete globalThis.localStorage;
   }
+});
+
+test("el Contratista incorpora refuerzos automáticamente durante la ejecución", async () => {
+  const events = [];
+  const out = await runMission({
+    need: "Analizar la campaña y sus costos",
+    profile: emptyBusiness(),
+    emit: (type, data) => events.push([type, data]),
+    llm: async (options) => {
+      if (options.schema === PlanSchema) return plan;
+      if (options.schema === IntegrationSchema) return final;
+      if (options.context.agentId === "investigador_clientes")
+        return {
+          ...result,
+          solicitar_especialista: {
+            agente_id: "analista_financiero",
+            motivo: "Validar costos",
+            mision: "Verificar los costos disponibles",
+          },
+        };
+      return result;
+    },
+  });
+  assert.equal(out.estados.analista_financiero, "Completado");
+  assert.ok(
+    events.some(
+      ([type, data]) =>
+        type === "refuerzo" && data.agente_id === "analista_financiero",
+    ),
+  );
+  assert.equal(out.equipo.length, 3);
 });

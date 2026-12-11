@@ -60,9 +60,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .react-flow__handle { opacity: 0; width: 4px; height: 4px; min-width: 0; min-height: 0; border: 0; }
 
 .node { position: relative; display: flex; align-items: center; gap: 12px; width: 196px; height: 64px; padding: 0 14px 0 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); cursor: pointer; transition: border-color .5s var(--ease), box-shadow .5s var(--ease), transform .4s var(--ease); }
-.node:hover { border-color: #cbd2dd; }
+.node:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.node { animation: nodeEnter .9s cubic-bezier(.22,1,.36,1) backwards; animation-delay: var(--node-delay, 0s); }
+@keyframes nodeEnter { from { opacity: 0; transform: translateY(12px) scale(.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .node.sel { border-color: color-mix(in srgb, var(--c) 55%, #fff); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 12%, transparent), var(--shadow); }
 .node .ring { position: relative; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 9%, #fff); border: 1px solid color-mix(in srgb, var(--c) 16%, #fff); }
+.node .iconWrap { display: grid; place-items: center; }
+.node .contractorNodeImage { display: block; width: 28px; height: 28px; object-fit: contain; }
 .node .badge { position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #fff; border: 2px solid #fff; }
 .node .label { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .node b { font-weight: 600; font-size: 14px; letter-spacing: -0.01em; }
@@ -346,8 +350,8 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 .areaTitle { margin: 6px 0 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .agentGrid { flex: 1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 14px; }
 .agentCard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 14px; align-items: start; padding: 18px; color: var(--ink); text-decoration: none; transition: border-color .2s ease, background-color .2s ease; }
-.agentCard .acMain b::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; vertical-align: 2px; background: var(--agent-color); }
-.agentCard:hover { border-color: #cbd2dd; background: #fcfcfd; }
+.agentCard { border-color: var(--agent-color); }
+.agentCard:hover { border-color: var(--agent-color); background: #fcfcfd; }
 .acMain { display: flex; flex-direction: column; gap: 4px; }
 .acMain b { font-size: 15px; font-weight: 600; }
 .acMain span { font-size: 13px; color: var(--muted); }
@@ -455,7 +459,7 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 
 /* Movimiento reducido: fondo estático y sin animaciones continuas */
 @media (prefers-reduced-motion: reduce) {
-  .blob, .shimmer, .edge.flowing, .dots i, .node.active .dot, .status.active i, .skeleton i { animation: none !important; }
+  .blob, .node, .missionResult, .diagramSummary, .shimmer, .edge.flowing, .dots i, .node.active .dot, .status.active i, .skeleton i { animation: none !important; }
   .pulse { display: none; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }
@@ -499,3 +503,20 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 .disclosure > summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--primary-ink); }
 .disclosure[open] > summary { margin-bottom: 16px; }
 .detailText { margin-top: 16px; }
+
+.missionWorkspace { max-width: none; padding: 24px 32px 48px; }
+.missionDiagram { position: relative; height: 340px; border: 1px solid var(--line); border-radius: 14px; background-color: var(--bg-2); background-image: radial-gradient(#dfe4ec 1px, transparent 1px); background-size: 18px 18px; overflow: hidden; }
+.diagramSummary { position: absolute; right: 16px; bottom: 16px; z-index: 7; width: min(320px, calc(100% - 32px)); padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: var(--shadow-lg); font-size: 13px; }
+.diagramSummary > div { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
+.diagramSummary p { margin: 8px 0 0; color: var(--muted); }
+.diagramSummary small { display: block; margin-top: 8px; color: var(--primary-ink); }
+.diagramError { position: absolute; inset: auto 16px 16px; z-index: 8; padding: 12px 16px; background: var(--err-soft); border: 1px solid #fecdca; border-radius: 12px; }
+.diagramError p { margin: 0 0 8px; }
+.missionResult { width: 100%; margin-top: 28px; animation: resultEnter .7s cubic-bezier(.22,1,.36,1) .45s both; }
+.missionResult > h2 { font-size: 20px; font-weight: 600; margin: 0 0 16px; }
+.missionOutput { width: 100%; min-height: 340px; padding: clamp(24px, 4vw, 40px); }
+.missionOutput h3 { font-size: 18px; margin: 0 0 18px; }
+.missionOutput .md { font-size: 15px; line-height: 1.75; }
+@keyframes resultEnter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+.diagramSummary { animation: nodeEnter .2s ease-out; }
+@media (max-width: 760px) { .missionWorkspace { padding: 16px 12px 32px; } .missionDiagram { height: 280px; } .missionOutput { min-height: 280px; } }

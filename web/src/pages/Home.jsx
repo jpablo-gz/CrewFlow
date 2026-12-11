@@ -102,7 +102,7 @@ export default function Home({
       <div className="homeIntro" ref={introRef}>
         <img
           className="contractorPortrait"
-          src={`${import.meta.env.BASE_URL}crewflow-mascot.png`}
+          src={`${import.meta.env.BASE_URL}crewflow-mascot.webp`}
           width="72"
           height="72"
           alt="Contratista de CrewFlow"
@@ -145,13 +145,7 @@ export default function Home({
           </button>
         </form>
         {mode?.modo === "pending" && (
-          <details className="homeSetup">
-            <summary>Configuración de IA pendiente</summary>
-            <p>
-              Configura ANTHROPIC_API_KEY en .env y reinicia CrewFlow. Consulta
-              README.md para las instrucciones.
-            </p>
-          </details>
+          <p className="homeSetup" role="status">{mode.message}</p>
         )}
       </div>
 
