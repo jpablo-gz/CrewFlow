@@ -73,7 +73,7 @@ function Hero() {
       <Mascot className="cfStar"/>
       <Agent id="planificador_campanas" className="cfHorn"/><Agent id="analista_financiero" className="cfCalc"/>
     </div>
-    <div className="cfHeroFoot"><div><p>Explora las demos · Sin registro</p><div className="cfButtons">{stores.map(({type,href,icon:Icon})=><a href={href} key={type}><Icon size={17}/>{type}<ArrowUpRight size={16}/></a>)}</div></div><a className="cfDiscover" href="#mision">Conoce al equipo ↓</a></div>
+    <div className="cfHeroFoot"><div><p>Explora las demos · Sin registro</p><div className="cfButtons">{stores.map(({type,href,icon:Icon})=><a href={href} key={type}><Icon size={17}/>{type}<ArrowUpRight size={16}/></a>)}</div></div><a className="cfDiscover" href="#mision" style={{display:"none"}}>Conoce al equipo ↓</a></div>
   </section>;
 }
 function Mission() {
@@ -90,5 +90,5 @@ function Mission() {
 export default function Landing() {
   return <main className="cfLanding"><Hero/><Mission/>
     <section className="cfDemos" id="demos"><p>Demos de acceso libre</p><h2>Entra a la tienda.</h2><div className="cfStores">{stores.map(({type,name,href,desc,image})=><a key={name} href={href}><span>{type}</span><img loading="lazy" src={portrait(image)} alt=""/><h3>{name}</h3><p>{desc}</p><strong>Abrir demo <ArrowRight/></strong></a>)}</div></section>
-    <footer className="cfFooter"><Brand/><a href="#inicio">Volver arriba <ArrowUp size={15}/></a></footer></main>;
+    <footer className="cfFooter"><Brand/><a href="#inicio" style={{display:"none"}}>Volver arriba <ArrowUp size={15}/></a></footer></main>;
 }
