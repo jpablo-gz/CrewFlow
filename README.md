@@ -38,8 +38,8 @@ La integración usa `messages.parse` y `output_config.format`, según la [docume
 1. Configura nombre, sector y etapa. Una idea pide oferta, público y objetivo de validación. Los datos de operación se habilitan según etapa y sector.
 2. Ingresa una petición en Principal. El Contratista selecciona los especialistas y comienza la ejecución automáticamente. Los datos faltantes se declaran como límites del resultado.
 3. Sigue el proceso en el diagrama. Al pasar el cursor, enfocar o tocar un agente, aparece su tarea y un resumen de su resultado. Las dependencias determinan qué trabajos pueden ejecutarse en paralelo.
-4. Al terminar el proceso, el título Entregable final y su bloque aparecen juntos con una transición suave. El bloque tiene el mismo ancho y alto mínimo que el diagrama y muestra solo el contenido, sin resumen duplicado ni paneles auxiliares. Los entregables individuales siguen disponibles desde Entregables; si repiten el contenido del resultado final, se muestran una sola vez.
-5. En Equipo puedes ejecutar una tarea individual. En Entregables puedes copiar o exportar Markdown. Misiones permite exportar una copia JSON del negocio actual.
+4. Al terminar el proceso, el título Entregable final y su bloque aparecen juntos con una transición suave. El bloque tiene el mismo ancho y alto mínimo que el diagrama y muestra solo el contenido, sin resumen duplicado ni paneles auxiliares. Los resúmenes de especialistas se consultan desde los nodos del diagrama.
+5. Entregables muestra únicamente los resultados finales. Al abrir uno, se presenta la petición original, el diagrama y el entregable final, con sus respectivos títulos. En Equipo puedes ejecutar una tarea individual. Misiones permite exportar una copia JSON del negocio actual.
 
 Cada negocio tiene un identificador. Las vistas también comprueban el nombre y sector del perfil guardado con cada misión para evitar mezclar contextos. Los registros antiguos sin identificador solo aparecen si coinciden con el negocio actual. Los ejemplos históricos de Café Brújula se excluyen. Usa Nuevo negocio desde Negocio para configurar otro perfil. Los datos ocultos por un cambio de etapa se conservan.
 

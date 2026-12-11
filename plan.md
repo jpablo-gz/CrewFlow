@@ -186,4 +186,6 @@ La misión muestra el diagrama del proceso. Cada nodo permite consultar su tarea
 
 El entregable se muestra directamente, sin paneles de información auxiliar ni repetir la petición o el trabajo de los especialistas. El diagrama conserva la distribución y retícula de la primera versión y anima entradas, transiciones y conexiones activas. La simulación se identifica una vez en la navegación.
 
+La biblioteca Entregables lista solo resultados finales. Su detalle comparte la vista de la misión, en este orden: Petición, Diagrama y Entregable final. El trabajo individual se conserva en el historial y se consulta desde el diagrama.
+
 El formulario comienza con nombre, sector y etapa. Una idea incluye oferta y validación, mientras que las operaciones y los históricos se habilitan según etapa y sector. Las misiones y entregables se filtran por el negocio actual para evitar reutilizar contenido de perfiles anteriores.

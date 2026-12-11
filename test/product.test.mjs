@@ -63,7 +63,7 @@ const final = {
   ajustes_de_coherencia: [],
 };
 
-test("entregables agrupa contenido repetido sin borrar misiones ni duplicar el resultado de un especialista", () => {
+test("entregables muestra solo resultados finales sin duplicados y conserva el trabajo individual", () => {
   const mission = {
     need: "Revisar margen", modo: "demo", profile: { ...emptyBusiness(), id: "business" },
     team: [task("analista_financiero"), task("analista_financiero"), task("planificador_operaciones")],
@@ -75,9 +75,11 @@ test("entregables agrupa contenido repetido sin borrar misiones ni duplicar el r
   };
   const state = { order: ["new", "old", "new"], missions: { new: { ...mission, id: "new" }, old: { ...mission, id: "old" } } };
   const list = allDeliverables(state);
-  assert.deepEqual(list.map((d) => d.key), ["resultado", "planificador_operaciones"]);
+  assert.deepEqual(list.map((d) => d.key), ["resultado"]);
   assert.ok(list.every((d) => d.mission.id === "new"));
   assert.equal(Object.keys(state.missions).length, 2);
+  assert.equal(Object.keys(state.missions.new.entregables).length, 2);
+  assert.deepEqual(allDeliverables({ order: ["partial"], missions: { partial: { ...mission, final: null } } }), []);
 
   for (const variation of [
     { need: "Otra petición" },

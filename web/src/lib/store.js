@@ -329,12 +329,12 @@ export function agentTasks(id, state) {
   });
 }
 
-// Un contenido se muestra una vez por petición; los registros originales se conservan.
+// Solo resultados finales. El trabajo individual permanece en cada misión.
 export function allDeliverables(state) {
   const seen = new Set();
   return [...new Set(state.order)].flatMap((mid) => {
     const m = state.missions[mid];
-    if (!m) return [];
+    if (!m?.final) return [];
     // Agrupa también pruebas idénticas, sin mezclar peticiones, perfiles o revisiones.
     const scope = m.modo === "demo" && !m.revisionOf
       ? JSON.stringify([m.profile, m.need]) : mid;
@@ -353,17 +353,6 @@ export function allDeliverables(state) {
         title: m.final.titulo,
         summary: firstLine(m.final.resultado_principal),
       });
-    for (const t of m.team) {
-      const d = m.entregables[t.agente_id];
-      if (d && !d.error && unique(d.entregable || d.resumen))
-        out.push({
-          mission: m,
-          key: t.agente_id,
-          kind: "especialista",
-          title: SHORT[t.agente_id],
-          summary: d.resumen,
-        });
-    }
     return out;
   });
 }

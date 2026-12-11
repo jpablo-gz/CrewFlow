@@ -45,56 +45,63 @@ export default function MissionDetail({ m, onRetry }) {
             : "La tarea comenzará cuando estén listos sus insumos.");
   return (
     <Page className="missionWorkspace">
-      <section className="missionDiagram" aria-label="Proceso de la petición">
-        <Suspense fallback={<p role="status">Cargando el diagrama…</p>}>
-          <FlowCanvas
-            team={m.team}
-            estados={view.estados}
-            contractor={view.contractor}
-            final={m.final}
-            hasPlan={!!m.plan}
-            selected={selected}
-            onSelect={(next) => {
-              setSelected(next === selected ? null : next);
-              setHovered(null);
-            }}
-            onHover={setHovered}
-          />
-        </Suspense>
-        {id && (
-          <aside className="diagramSummary" aria-live="polite">
-            <div>
-              <strong>{title}</strong>
-              <button
-                onClick={() => {
-                  setSelected(null);
-                  setHovered(null);
-                }}
-                aria-label="Cerrar resumen"
-              >
-                <X size={15} />
+      <section className="missionRequest" aria-labelledby="request-title">
+        <h2 id="request-title" className="missionSectionTitle">Petición</h2>
+        <p className="card missionPrompt">{m.need}</p>
+      </section>
+      <section className="missionProcess" aria-labelledby="diagram-title">
+        <h2 id="diagram-title" className="missionSectionTitle">Diagrama</h2>
+        <div className="missionDiagram">
+          <Suspense fallback={<p role="status">Cargando el diagrama…</p>}>
+            <FlowCanvas
+              team={m.team}
+              estados={view.estados}
+              contractor={view.contractor}
+              final={m.final}
+              hasPlan={!!m.plan}
+              selected={selected}
+              onSelect={(next) => {
+                setSelected(next === selected ? null : next);
+                setHovered(null);
+              }}
+              onHover={setHovered}
+            />
+          </Suspense>
+          {id && (
+            <aside className="diagramSummary" aria-live="polite">
+              <div>
+                <strong>{title}</strong>
+                <button
+                  onClick={() => {
+                    setSelected(null);
+                    setHovered(null);
+                  }}
+                  aria-label="Cerrar resumen"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <p>{summary}</p>
+              {task && <small>{STATUS_LABEL[statusKey(view.estados[id])]}</small>}
+            </aside>
+          )}
+          {["error", "canceled"].includes(m.phase) && (
+            <div className="diagramError" role="alert">
+              <p>
+                {m.messages.filter((message) => message.role === "error").at(-1)
+                  ?.text ||
+                  "La misión se interrumpió. Los resultados recibidos se conservaron."}
+              </p>
+              <button className="btn ghost sm" onClick={() => onRetry(m)}>
+                Reintentar petición
               </button>
             </div>
-            <p>{summary}</p>
-            {task && <small>{STATUS_LABEL[statusKey(view.estados[id])]}</small>}
-          </aside>
-        )}
-        {["error", "canceled"].includes(m.phase) && (
-          <div className="diagramError" role="alert">
-            <p>
-              {m.messages.filter((message) => message.role === "error").at(-1)
-                ?.text ||
-                "La misión se interrumpió. Los resultados recibidos se conservaron."}
-            </p>
-            <button className="btn ghost sm" onClick={() => onRetry(m)}>
-              Reintentar petición
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </section>
       {m.final && m.phase === "done" && view.contractor === "listo" && (
         <section className="missionResult" aria-labelledby="final-deliverable-title">
-          <h2 id="final-deliverable-title">Entregable final</h2>
+          <h2 id="final-deliverable-title" className="missionSectionTitle">Entregable final</h2>
           <article className="card missionOutput">
             <h3>{m.final.titulo}</h3>
             <ResultBody state={view} />

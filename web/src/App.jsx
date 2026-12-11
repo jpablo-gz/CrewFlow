@@ -5,7 +5,7 @@ import Home from "./pages/Home.jsx";
 import Missions from "./pages/Missions.jsx";
 import MissionDetail from "./pages/MissionDetail.jsx";
 import Team, { AgentDetail } from "./pages/Team.jsx";
-import Deliverables, { DeliverableDetail } from "./pages/Deliverables.jsx";
+import Deliverables from "./pages/Deliverables.jsx";
 import { detectMode, startMission } from "./lib/mission.js";
 import { navigate, useRoute } from "./lib/router.js";
 import {
@@ -141,7 +141,7 @@ export default function App() {
     entregables: pending ? { n: pending, k: "approval" } : null,
   };
 
-  const [section = "", a, b] = route;
+  const [section = "", a] = route;
   const home = (
     <Home
       running={running}
@@ -195,11 +195,10 @@ export default function App() {
     );
   else if (section === "entregables")
     page = a ? (
-      <DeliverableDetail
-        key={a + b}
+      <MissionDetail
+        key={a}
         m={activeState.missions[a]}
-        dkey={b}
-        onApprove={approve}
+        onRetry={(m) => start(m.need, m.agentId, m)}
       />
     ) : (
       <Deliverables state={activeState} />
