@@ -133,6 +133,7 @@ export async function runMission({
   buscar,
   modeloRevision,
   modeloLienzo,
+  modeloAgentes,
   limiteLienzo = 60000,
 }) {
   signal?.throwIfAborted();
@@ -207,6 +208,7 @@ export async function runMission({
         schema: DeliverableSchema,
         effort: "medium",
         webSearch: !!agent.usaWeb,
+        model: modeloAgentes,
       },
       { agentId: agent.id, plan },
     );

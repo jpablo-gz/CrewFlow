@@ -8,7 +8,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { runMission } from "./src/contractor.mjs";
 import { publicCatalog, AREAS, byId } from "./src/catalog.mjs";
-import { structuredCall, Anthropic, MODEL, FAST_MODEL } from "./src/llm.mjs";
+import { structuredCall, Anthropic, MODEL, FAST_MODEL, AGENT_MODEL } from "./src/llm.mjs";
 import { demoCall } from "./src/demo.mjs";
 import { readFile, fileType, FileError, MAX_BYTES } from "./src/files.mjs";
 import { juntaHandler } from "./src/junta.mjs";
@@ -325,6 +325,7 @@ async function handleRequest(req, res) {
         buscar: CONFIGURED && profile.id ? (text) => search(user.id + ":" + profile.id, text) : undefined,
         modeloRevision: CONFIGURED ? FAST_MODEL : undefined,
         modeloLienzo: FAST_MODEL,
+        modeloAgentes: CONFIGURED ? AGENT_MODEL : undefined,
       });
     } catch (err) {
       if (!controller.signal.aborted) {

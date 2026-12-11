@@ -7,6 +7,8 @@ try { process.loadEnvFile(); } catch(error) {if(error.code !== 'ENOENT') throw e
 export const MODEL = process.env.CREWFLOW_MODEL || "claude-opus-5-5";
 // Para tareas cortas, como revisar a un compañero. Debe admitir effort y salida estructurada.
 export const FAST_MODEL = process.env.CREWFLOW_FAST_MODEL || "claude-haiku-5-5";
+// Especialistas: donde se gasta la mayoría de los tokens; el Contratista (plan e integración) sigue en MODEL.
+export const AGENT_MODEL = process.env.CREWFLOW_AGENT_MODEL || "claude-sonnet-5-5";
 
 let client;
 const getClient = () => (client ??= new Anthropic({apiKey:process.env.ANTHROPIC_API_KEY}));
