@@ -1,3 +1,4 @@
+import { accountStorage } from "./accountStorage.js";
 // Ventas de mostrador y pedidos en línea. Todo es puro salvo loadSales/saveSales.
 import { z } from "zod";
 import { BusinessSchema } from "../../../src/business.mjs";
@@ -108,7 +109,7 @@ export const salesKey = (id) => `crewflow.sales.v1.${id}`;
 export function loadSales(id) {
   let raw = null;
   try {
-    raw = localStorage.getItem(salesKey(id));
+    raw = accountStorage.getItem(salesKey(id));
   } catch {
     /* Sin almacenamiento: al guardar se avisa. */
   }
@@ -131,7 +132,7 @@ export function loadSales(id) {
   if (danados)
     try {
       // El siguiente guardado solo escribe lo legible: conserva el original.
-      localStorage.setItem(`${salesKey(id)}.respaldo`, raw);
+      accountStorage.setItem(`${salesKey(id)}.respaldo`, raw);
     } catch {
       /* Sin espacio para la copia. */
     }
@@ -139,7 +140,7 @@ export function loadSales(id) {
 }
 // shortcut: localStorage guarda unos miles de ventas (~5 MB); migrar a IndexedDB o servidor si se llena.
 export function saveSales(id, { ventas, pedidos }) {
-  localStorage.setItem(salesKey(id), JSON.stringify({ ventas, pedidos }));
+  accountStorage.setItem(salesKey(id), JSON.stringify({ ventas, pedidos }));
 }
 
 /* ---------- Existencias ---------- */
@@ -348,7 +349,7 @@ export function textoCorte(c, moneda) {
 const claveAlertas = (id) => `crewflow.alertas.v1.${id}`;
 export function alertasDeHoy(id, now = new Date()) {
   try {
-    const datos = JSON.parse(localStorage.getItem(claveAlertas(id)));
+    const datos = JSON.parse(accountStorage.getItem(claveAlertas(id)));
     return datos?.fecha === dia(now) && Array.isArray(datos.claves) ? datos.claves : [];
   } catch {
     return [];
@@ -356,7 +357,7 @@ export function alertasDeHoy(id, now = new Date()) {
 }
 export function guardarAlertas(id, claves, now = new Date()) {
   try {
-    localStorage.setItem(claveAlertas(id), JSON.stringify({ fecha: dia(now), claves }));
+    accountStorage.setItem(claveAlertas(id), JSON.stringify({ fecha: dia(now), claves }));
   } catch {
     /* Sin espacio: la alerta podría repetirse hoy; el tope diario de juntas lo limita. */
   }

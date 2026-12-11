@@ -573,7 +573,7 @@ export default function Business({ profile, mode, onSave, onFiles }) {
           </button>
         </div>
         <p className="muted">
-          Tu información se guarda en este navegador. Puedes exportar una copia
+          Tu información se guarda en tu cuenta. Puedes exportar una copia
           desde Misiones.
         </p>
       </form>

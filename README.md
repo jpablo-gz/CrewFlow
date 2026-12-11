@@ -1,6 +1,6 @@
 # CrewFlow
 
-Contratista y quince especialistas para resolver tareas de un negocio. La aplicación comienza con un perfil vacío, requiere nombre, sector y etapa y permite omitir los datos adicionales y conserva el perfil, las misiones, los entregables y las decisiones en el almacenamiento local del navegador.
+Contratista y quince especialistas para resolver tareas de un negocio. Cada usuario entra con su cuenta y configura el nombre, sector y etapa de su negocio.
 
 ## Ejecutar
 
@@ -27,7 +27,7 @@ Variables del servidor en `.env` o el entorno del proceso
 
 El demo selecciona entre dos y cinco especialistas según palabras clave, coordina sus dependencias y muestra un entregable breve debajo del diagrama. Usa el perfil actual y no consulta servicios externos ni inventa cifras. La indicación de simulación aparece solo en la navegación. El historial conserva esa condición en los metadatos. También puedes forzarlo con `npm run demo`.
 
-La publicación estática incluye un demo local que usa el mismo coordinador desde el navegador. Si hay un servidor de IA configurado, sus errores no se sustituyen por resultados simulados.
+La interfaz necesita el servidor de CrewFlow para autenticar cuentas y cargar sus datos, también en modo demo.
 
 Para usar IA real, copia `.env.example` a `.env`, completa `ANTHROPIC_API_KEY`, deja `CREWFLOW_DEMO` vacío y reinicia con `npm start`. Sin clave y con demo deshabilitado, se bloquean nuevas ejecuciones y se muestra la configuración pendiente.
 
@@ -59,16 +59,16 @@ El diagnóstico pregunta cómo vendes: en sucursal activa el punto de venta, en 
 
 ## Persistencia y límites actuales
 
-Los archivos se envían a Anthropic para leerlos. El servidor conserva su texto en `data/crewflow.db`, excluido de Git, sin guardar los originales; puedes borrarlos desde Negocio. Las ventas y pedidos se guardan en el navegador y no se incluyen en la copia JSON. Se admiten 10 archivos de hasta 10 MB por negocio.
+Los archivos se envían a Anthropic para leerlos. El servidor conserva su texto en `data/crewflow.db`, excluido de Git, sin guardar los originales; puedes borrarlos desde Negocio. Las ventas y pedidos se guardan en el espacio de la cuenta y no se incluyen en la copia JSON. Se admiten 10 archivos de hasta 10 MB por negocio.
 
 
-Los datos pertenecen al navegador y al origen donde usas CrewFlow. Al recargar, una ejecución interrumpida conserva sus entregables y puede reintentarse desde el diagrama. Las misiones completadas se conservan en el navegador y cada una mantiene la copia del perfil utilizada.
+Las cuentas, las sesiones y los datos del negocio se guardan en `data/accounts.sqlite`. Los documentos usan la biblioteca SQLite existente y se consultan por cuenta y negocio. La información anterior almacenada en el navegador no se importa automáticamente.
 
 Las simulaciones de la primera versión genérica se actualizan al formato breve al cargar el historial, conservando su identificador y fecha. El diagrama recupera las proporciones, retícula, entradas de nodos y conexiones de la primera versión (`040d190`), con encuadre suave y respeto por la preferencia de movimiento reducido.
 
 Entregables agrupa simulaciones repetidas con el mismo perfil, petición y contenido. Conserva por separado las revisiones y las peticiones distintas, y no modifica el historial original de Misiones.
 
-Esta versión está orientada a uso local por una persona. Una instalación compartida requiere cuentas, almacenamiento del servidor y aislamiento entre usuarios. La exportación JSON es una copia descargable. La restauración de copias y la sincronización entre dispositivos quedan pendientes.
+El registro entrega un código de recuperación que el usuario debe guardar. Cambiar o recuperar la contraseña invalida las sesiones anteriores y genera otro código. La exportación JSON sigue disponible desde Misiones. Para una instalación HTTPS, activa `CREWFLOW_HTTPS=1`; el servidor sigue escuchando en la interfaz local.
 
 La validación con una clave real debe realizarse en el servidor del usuario. Las pruebas automatizadas usan proveedores de prueba controlados. La aplicación informa los errores de autenticación, red y cuota.
 

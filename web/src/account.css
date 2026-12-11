@@ -1,0 +1,8 @@
+.authPage{display:grid;place-items:center;min-height:100dvh;padding:24px;background:var(--bg-2);color:var(--ink)}
+.authCard{width:min(100%,420px);padding:clamp(24px,5vw,40px);border:1px solid var(--line);border-radius:22px;background:var(--surface);box-shadow:var(--shadow);display:grid;gap:15px}
+.authBrand{display:flex;align-items:center;gap:9px;font-weight:650}.authBrand img{width:36px;height:36px;object-fit:contain}
+.authCard h1{font-size:32px;line-height:1.1;letter-spacing:-.045em;margin:6px 0}
+.authCard form,.authCard label{display:grid;gap:8px}.authCard form{gap:15px}
+.authCard input{font:inherit;border:1px solid var(--line);padding:10px;border-radius:10px;width:100%}.authCard code{overflow-wrap:anywhere;padding:12px;background:var(--bg-2);user-select:all}.authCard [role=alert],.accountNotice{color:var(--err)}
+.accountTrigger{font-size:13px;border:1px solid var(--line);border-radius:12px;padding:8px;color:var(--primary-ink)}.accountNotice{padding:10px 20px;background:var(--err-soft)}
+.storeDemoLinks{display:flex;flex-wrap:wrap;gap:8px 16px;border-top:1px solid var(--line);padding-top:14px}.storeDemoLinks small{flex-basis:100%;color:var(--muted)}.storeDemoLinks a{font-weight:600;color:var(--primary-ink)}

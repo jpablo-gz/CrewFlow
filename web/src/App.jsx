@@ -49,7 +49,7 @@ function logMission(type, d) {
   else if (type === "cancel") log("contratista", "La misión se canceló.", "fin");
 }
 
-export default function App() {
+export default function App({ accountAction }) {
   const [state, dispatch] = useReducer(reducer, undefined, loadState);
   const [profile, setProfile] = useState(loadProfile);
   const [storageError, setStorageError] = useState("");
@@ -282,6 +282,7 @@ export default function App() {
     <MotionConfig reducedMotion={moving ? "never" : "always"}>
     <AnimatePresence>{party && <Celebration key="party" onDone={endParty} />}</AnimatePresence>
     <Shell
+      accountAction={accountAction}
       worker={worker}
       section={
         ["ventas", "misiones", "equipo", "negocio", "entregables"].includes(section)

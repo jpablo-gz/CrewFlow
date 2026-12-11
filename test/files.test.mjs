@@ -1,3 +1,4 @@
+import { memberFetch } from "./member-fetch.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -252,7 +253,7 @@ async function withApp(env, fn) {
   await new Promise((resolve) => reservation.close(resolve));
   const app = spawn(process.execPath, ["server.mjs"], {
     cwd: new URL("..", import.meta.url),
-    env: { ...process.env, PORT: String(port), CREWFLOW_DB: ":memory:", ...env },
+    env: { CREWFLOW_AUTH_DB: ":memory:", ...process.env, PORT: String(port), CREWFLOW_DB: ":memory:", ...env },
     stdio: "pipe",
   });
   let output = "";
@@ -261,7 +262,7 @@ async function withApp(env, fn) {
   const base = `http://127.0.0.1:${port}`;
   try {
     for (let i = 0; ; i++) {
-      const res = await fetch(base + "/api/catalog").catch(() => null);
+      const res = await memberFetch(base + "/api/catalog").catch(() => null);
       if (res?.ok) {
         await fn(base, await res.json());
         return;
@@ -277,14 +278,14 @@ async function withApp(env, fn) {
 }
 
 const subir = (base, negocio, nombre, body, options) =>
-  fetch(`${base}/api/files?businessId=${negocio}`, {
+  memberFetch(`${base}/api/files?businessId=${negocio}`, {
     method: "POST",
     headers: { "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(nombre) },
     body, ...options,
   });
 
 const junta = (base, id, agentes, detalle = "") =>
-  fetch(base + "/api/junta", {
+  memberFetch(base + "/api/junta", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ tema: "bienvenida", detalle, agentes, profile: { id, nombre: "Sol", tipo: "Alimentos", etapa: "Idea" } }),
   });
@@ -354,7 +355,7 @@ test("subir, consultar en una misión y borrar archivos", { timeout: 30000 }, as
         assert.ok(JSON.stringify(r.output_config.format.schema).split('"anyOf"').length - 1 <= 16);
 
       const mision = async (id) =>
-        (await fetch(base + "/api/mission", {
+        (await memberFetch(base + "/api/mission", {
           method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({
             need: "¿Qué dice la clienta de las conchas?", agentId: "investigador_clientes",
@@ -381,7 +382,7 @@ test("subir, consultar en una misión y borrar archivos", { timeout: 30000 }, as
       assert.equal((await junta(base, negocio, [], "x".repeat(260000))).status, 413);
       assert.equal((await junta(base, negocio, "no es lista")).status, 400);
 
-      const lista = async (id = negocio) => (await (await fetch(`${base}/api/files?businessId=${id}`)).json()).files;
+      const lista = async (id = negocio) => (await (await memberFetch(`${base}/api/files?businessId=${id}`)).json()).files;
       assert.deepEqual((await lista()).map((f) => f.nombre), ["reseñas.pdf", "ventas.csv"]);
       assert.deepEqual(await lista(randomUUID()), []);
 
@@ -416,7 +417,7 @@ test("subir, consultar en una misión y borrar archivos", { timeout: 30000 }, as
       assert.equal((await subir(base, negocio, "once.txt", "hola")).status, 409);
       assert.equal((await subir(base, negocio, "Descripción.txt", "hola")).status, 200);
 
-      const borrar = (id) => fetch(`${base}/api/files/${file.id}?businessId=${id}`, { method: "DELETE" });
+      const borrar = (id) => memberFetch(`${base}/api/files/${file.id}?businessId=${id}`, { method: "DELETE" });
       assert.equal((await borrar(randomUUID())).status, 404);
       assert.equal((await borrar(negocio)).status, 204);
       assert.equal((await borrar(negocio)).status, 404);
@@ -438,6 +439,6 @@ test("sin IA real no se suben archivos, pero la lista funciona", { timeout: 2000
       const sala = await junta(base, randomUUID(), ["analista_financiero"]);
       assert.equal(sala.status, CREWFLOW_DEMO === "1" ? 200 : 503);
       assert.match(await sala.text(), CREWFLOW_DEMO === "1" ? /"simulado":true[^]*event: fin/ : /Configuración pendiente/);
-      assert.deepEqual(await (await fetch(`${base}/api/files?businessId=${randomUUID()}`)).json(), { files: [] });
+      assert.deepEqual(await (await memberFetch(`${base}/api/files?businessId=${randomUUID()}`)).json(), { files: [] });
     });
 });

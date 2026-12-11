@@ -1,3 +1,4 @@
+import { memberFetch } from "./member-fetch.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -70,19 +71,19 @@ test("servidor sin clave ejecuta el demo completo por SSE sin proveedor", { time
   await new Promise((resolve) => reservation.close(resolve));
   const app = spawn(process.execPath, ["server.mjs"], {
     cwd: new URL("..", import.meta.url),
-    env: { ...process.env, PORT: String(port), ANTHROPIC_API_KEY: "", CREWFLOW_DEMO: "", ANTHROPIC_BASE_URL: "http://127.0.0.1:1" },
+    env: { CREWFLOW_AUTH_DB: ":memory:", ...process.env, PORT: String(port), ANTHROPIC_API_KEY: "", CREWFLOW_DEMO: "", ANTHROPIC_BASE_URL: "http://127.0.0.1:1" },
     stdio: "ignore",
   });
   const base = `http://127.0.0.1:${port}`;
   try {
     let catalog;
     for (let i = 0; i < 60; i++) {
-      try { catalog = await fetch(base + "/api/catalog").then((r) => r.json()); break; } catch {}
+      try { catalog = await memberFetch(base + "/api/catalog").then((r) => r.json()); break; } catch {}
       await delay(50);
     }
     assert.equal(catalog?.modo, "demo");
     assert.equal(catalog.missionProtocol, "direct-v1");
-    const res = await fetch(base + "/api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ need: "Ayúdame a organizar mi negocio", profile }) });
+    const res = await memberFetch(base + "/api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ need: "Ayúdame a organizar mi negocio", profile }) });
     const stream = await res.text();
     assert.equal(res.status, 200);
     assert.match(stream, /event: execution_mode\ndata: .*"modo":"demo"/);

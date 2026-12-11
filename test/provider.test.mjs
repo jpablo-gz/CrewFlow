@@ -1,3 +1,4 @@
+import { memberFetch } from "./member-fetch.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -89,7 +90,7 @@ test(
     await new Promise((resolve) => reservation.close(resolve));
     const app = spawn(process.execPath, ["server.mjs"], {
       cwd: new URL("..", import.meta.url),
-      env: {
+      env: { CREWFLOW_AUTH_DB: ":memory:",
         ...process.env,
         PORT: String(port),
         ANTHROPIC_API_KEY: "test-only-key",
@@ -108,7 +109,7 @@ test(
       let ready = false;
       for (let attempt = 0; attempt < 60; attempt++) {
         try {
-          const res = await fetch(base + "/api/catalog");
+          const res = await memberFetch(base + "/api/catalog");
           if (res.ok) {
             assert.equal((await res.json()).missionProtocol, "direct-v1");
             ready = true;
@@ -119,7 +120,7 @@ test(
       }
       assert.ok(ready, output);
       const post = (path, value) =>
-        fetch(base + path, {
+        memberFetch(base + path, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(value),

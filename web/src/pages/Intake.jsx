@@ -167,7 +167,7 @@ export default function Intake({ profile, mode, onSave, replaces }) {
             </div>
             <h1 ref={heading} tabIndex={-1}>Suelta lo que tengas</h1>
             <p>CrewFlow es un equipo de 15 especialistas con IA que conoce tu negocio y trabaja por ti. Dales lo que ya tengas; todo aquí es opcional.</p>
-            {replaces && <p className="muted">Al terminar, este negocio reemplazará a {replaces} en este navegador.</p>}
+            {replaces && <p className="muted">Al terminar, este negocio reemplazará a {replaces} en tu cuenta.</p>}
           </header>
           <form
             className="card intakeDrop"

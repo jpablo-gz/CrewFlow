@@ -1,3 +1,4 @@
+import { accountStorage } from "./accountStorage.js";
 // Estado de la aplicación: varias misiones, cada una con su progreso, entregables
 // y aprobaciones. Se guarda en el navegador para que el historial sobreviva a recargas.
 import {
@@ -227,7 +228,7 @@ export function reducer(state, action) {
 
 export function loadState() {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY));
+    const raw = JSON.parse(accountStorage.getItem(KEY));
     if (!raw?.order) throw new Error();
     // Retirar registros ficticios identificados por la versión anterior.
     raw.order = raw.order.filter((id) => {
@@ -259,7 +260,7 @@ export function loadState() {
 }
 
 export function saveState(state) {
-  localStorage.setItem(KEY, JSON.stringify(state));
+  accountStorage.setItem(KEY, JSON.stringify(state));
 }
 
 // ---------- Derivados ----------

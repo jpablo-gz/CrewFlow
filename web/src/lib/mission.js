@@ -1,10 +1,11 @@
+import { accountFetch } from "./accountStorage.js";
 // Transporte de misiones mediante la API del servidor.
 const demoMode = (transport) => ({ transport, modo: "demo", modelo: null,
   message: "Modo demo · Resultados simulados para probar el flujo, sin IA ni consultas externas." });
 
 export async function detectMode() {
   try {
-    const r = await fetch("api/catalog", { signal: AbortSignal.timeout(2500) });
+    const r = await accountFetch("api/catalog", { signal: AbortSignal.timeout(2500) });
     // Una publicación estática puede probar el mismo flujo desde sus propios archivos.
     if (r.status === 404 || (r.ok && !(r.headers.get("content-type") || "").includes("json"))) return demoMode("demo");
     if (!r.ok) throw new Error();
@@ -32,7 +33,7 @@ export async function startMission(need, onEvent, transport, signal, input) {
     const { runBrowserDemo } = await import("./demo.js");
     return runBrowserDemo(input ?? { need }, onEvent, signal);
   }
-  const res = await fetch("api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input ?? {need}), signal });
+  const res = await accountFetch("api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input ?? {need}), signal });
   if (!res.ok) throw new Error(await res.text());
   if (!res.body || !res.headers.get("content-type")?.includes("text/event-stream")) {
     throw new Error("El servidor no envió el progreso de la misión.");

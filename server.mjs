@@ -1,3 +1,4 @@
+import { accountRoute, currentUser } from "./src/accounts.mjs";
 // Servidor local de CrewFlow: sirve la interfaz y transmite el avance de cada misión (SSE).
 import http from "node:http";
 import fs from "node:fs";
@@ -107,15 +108,16 @@ async function uploadFile(req, res, businessId) {
   return { file, detectado, hallazgos };
 }
 
-async function handleFiles(req, res, url) {
+async function handleFiles(req, res, url, owner) {
   const id = url.pathname.slice("/api/files/".length);
-  const businessId = url.searchParams.get("businessId") ?? "";
+  const rawId = url.searchParams.get("businessId") ?? "";
+  const businessId = owner + ":" + rawId;
   const json = (value) => {
     res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(value));
   };
   try {
-    if (!/^[0-9a-f-]{36}$/i.test(businessId))
+    if (!/^[0-9a-f-]{36}$/i.test(rawId))
       throw new FileError(400, "El identificador del negocio no es válido.");
     if (req.method === "POST" && !id) return json(await uploadFile(req, res, businessId));
     if (req.method === "GET" && !id) return json({ files: listFiles(businessId) });
@@ -183,8 +185,22 @@ async function handleRequest(req, res) {
     return res.end(catalogResponse);
   }
 
+  if (!["GET","HEAD"].includes(req.method) && req.headers.origin) {
+    let host;
+    try { host = new URL(req.headers.origin).host; } catch {}
+    if (host !== req.headers.host) { res.writeHead(403); return res.end("Origen no permitido."); }
+  }
+  const user = currentUser(req);
+  if (req.headers["x-crew-account"] && req.headers["x-crew-account"] !== user?.id) {
+    res.writeHead(401); return res.end("La sesión cambió. Recarga la página.");
+  }
+  if (url.pathname === "/api/account" || url.pathname.startsWith("/api/account/"))
+    return accountRoute(req,res,url.pathname,readBody,user);
+  if (!user) { res.writeHead(401); return res.end("Inicia sesión."); }
+  if (url.pathname === "/api/workspace") return accountRoute(req,res,url.pathname,readBody,user);
+
   if (url.pathname === "/api/files" || url.pathname.startsWith("/api/files/"))
-    return handleFiles(req, res, url);
+    return handleFiles(req, res, url, user.id);
 
   if (req.method === "POST" && ["/api/mission", "/api/junta"].includes(url.pathname)) {
     if (!CONFIGURED && !DEMO) {
@@ -197,7 +213,7 @@ async function handleRequest(req, res) {
       return juntaHandler(req, res, {
         body: await readBody(req),
         llm: DEMO ? null : structuredCall,
-        buscar: CONFIGURED ? search : null,
+        buscar: CONFIGURED ? (id,text) => search(user.id + ":" + id,text) : null,
         friendlyError,
       });
     const body = await readBody(req);
@@ -274,7 +290,7 @@ async function handleRequest(req, res) {
         emit,
         signal: controller.signal,
         // La demo no lee documentos: decir que los consultó sería falso.
-        buscar: CONFIGURED && profile.id ? (text) => search(profile.id, text) : undefined,
+        buscar: CONFIGURED && profile.id ? (text) => search(user.id + ":" + profile.id, text) : undefined,
         modeloRevision: CONFIGURED ? FAST_MODEL : undefined,
       });
     } catch (err) {

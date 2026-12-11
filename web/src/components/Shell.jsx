@@ -20,7 +20,7 @@ const Logo = () => (
   </a>
 );
 
-export default function Shell({ section, badges, profile, mode, worker, children }) {
+export default function Shell({ section, badges, profile, mode, worker, accountAction, children }) {
   const modeLabel = mode?.modo === "claude" ? `Claude · ${mode.modelo}` : mode?.modo === "demo" ? "Modo demo" : mode ? "IA pendiente" : "Conectando…";
   const nav = NAV.filter((n) => n.id !== "ventas" || profile.modalidad !== "ninguna");
   const workerName = worker && (byId[worker.id]?.nombre || "Contratista");
@@ -28,6 +28,7 @@ export default function Shell({ section, badges, profile, mode, worker, children
     <div className="shell">
       <aside className="sidebar" aria-label="Navegación principal">
         <Logo />
+        {accountAction}
         <nav>
           {nav.map((n) => (
             <a key={n.id} href={href("/" + n.id)} className={`navItem ${section === n.id ? "on" : ""}`} aria-current={section === n.id ? "page" : undefined}>
@@ -51,6 +52,7 @@ export default function Shell({ section, badges, profile, mode, worker, children
 
       <header className="mobileTop">
         <Logo />
+        {accountAction}
         {worker && (
           <button type="button" className="workerNow" onClick={() => openCrew()} aria-label={`${workerName} está trabajando. Abrir la sala del equipo`}>
             <AgentIcon id={worker.id} size={34} working alt="" />

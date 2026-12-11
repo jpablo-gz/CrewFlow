@@ -1,3 +1,5 @@
+import { accountFetch } from "./accountStorage.js";
+import { accountStorage } from "./accountStorage.js";
 // Almacén de la sala del equipo: la junta en curso, el historial y la actividad de los agentes.
 import { useSyncExternalStore } from "react";
 import { businessIdentity } from "../../../src/business.mjs";
@@ -28,7 +30,7 @@ const esJunta = (j) =>
 
 function cargar(id) {
   try {
-    const s = JSON.parse(localStorage.getItem(CLAVE + id)) ?? {};
+    const s = JSON.parse(accountStorage.getItem(CLAVE + id)) ?? {};
     return {
       ...vacio,
       juntas: (Array.isArray(s.juntas) ? s.juntas : []).filter(esJunta).slice(0, MAX_JUNTAS)
@@ -48,7 +50,7 @@ function set(cambios) {
   if (negocio)
     try {
       const { juntas, actividad, auto, autoHoy } = state;
-      localStorage.setItem(CLAVE + negocio, JSON.stringify({ juntas, actividad, auto, autoHoy }));
+      accountStorage.setItem(CLAVE + negocio, JSON.stringify({ juntas, actividad, auto, autoHoy }));
     } catch { /* Sin espacio: la sala sigue funcionando en esta pestaña. */ }
   listeners.forEach((listener) => listener());
 }
@@ -148,7 +150,7 @@ export async function startJunta({ tema, detalle = "", profile, agentes, manual 
   set({ enCurso: true, aviso: "" });
   let abierta = false;
   try {
-    const res = await fetch("api/junta", {
+    const res = await accountFetch("api/junta", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ tema, detalle: detalle.slice(0, 2000), profile, agentes }),

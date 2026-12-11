@@ -1,3 +1,4 @@
+import { accountFetch } from "./accountStorage.js";
 // Archivos del negocio: subida, lectura y borrado en el servidor.
 import { useEffect, useRef, useState } from "react";
 import { logActivity } from "./crew.js";
@@ -8,7 +9,7 @@ const SIN_CONEXION = "No se pudo conectar con el servidor de CrewFlow. Inténtal
 async function request(path, businessId, options) {
   let res;
   try {
-    res = await fetch(`${path}?businessId=${encodeURIComponent(businessId)}`, options);
+    res = await accountFetch(`${path}?businessId=${encodeURIComponent(businessId)}`, options);
   } catch (error) {
     if (options?.signal?.aborted) throw error;
     throw new Error(SIN_CONEXION);
