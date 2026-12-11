@@ -67,6 +67,13 @@ export function loadState() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY));
     if (!raw?.order) throw new Error();
+    // Retirar registros ficticios identificados por la versión anterior.
+    raw.order = raw.order.filter((id) => {
+      if (!raw.missions[id]) return false;
+      if (raw.missions[id].modo !== 'demo') return true;
+      delete raw.missions[id];
+      return false;
+    });
     // Una misión que seguía en curso al cerrar la página ya no puede continuar.
     for (const id of raw.order) {
       const m = raw.missions[id];

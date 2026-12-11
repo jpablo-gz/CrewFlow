@@ -21,8 +21,8 @@ export const PlanSchema = z.object({
 });
 
 export const DeliverableSchema = z.object({
-  resumen: z.string().describe("Una o dos frases con la conclusión principal."),
-  entregable: z.string().describe("El trabajo terminado en Markdown (tablas, listas, textos listos para usar)."),
+  resumen: z.string().describe("Una o dos frases con la conclusión principal. Incluye los límites o datos faltantes que condicionen su uso."),
+  entregable: z.string().describe("El trabajo utilizable en Markdown. Prioriza 3–5 puntos, cifras decisivas y textos solicitados. Evita repetir el resumen."),
   datos_usados: z.array(z.string()),
   supuestos: z.array(z.string()),
   fuentes: z.array(z.object({ titulo: z.string(), url: z.string(), fecha: z.string() })).describe("Solo fuentes externas consultadas. Vacío si no hubo."),
@@ -37,7 +37,7 @@ export const DeliverableSchema = z.object({
 
 export const IntegrationSchema = z.object({
   titulo: z.string(),
-  resultado_principal: z.string().describe("Propuesta final integrada en Markdown, lista para revisar y usar."),
+  resultado_principal: z.string().describe("Propuesta integrada breve en Markdown con conclusión, cifras decisivas y límites. Las acciones van en su campo para evitar repeticiones."),
   acciones: z.array(z.object({ prioridad: z.number().int(), accion: z.string(), cuando: z.string(), responsable: z.string() })),
   decisiones_para_aprobar: z.array(z.string()),
   supuestos_y_faltantes: z.array(z.string()),

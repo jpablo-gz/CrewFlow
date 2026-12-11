@@ -13,6 +13,7 @@ export default function Preparation({
   const [selected, setSelected] = useState(
     m.plan?.equipo.map((t) => t.agente_id) || [],
   );
+  const [adjusting, setAdjusting] = useState(false);
   const [revision, setRevision] = useState("");
   if (m.phase === "information")
     return (
@@ -68,7 +69,11 @@ export default function Preparation({
           los que confirmes.
         </p>
         <div className="teamSelection">
-          {CATALOG.filter((a) => !m.agentId || a.id === m.agentId).map((a) => (
+          {CATALOG.filter(
+            (a) =>
+              (!m.agentId || a.id === m.agentId) &&
+              (adjusting || selected.includes(a.id)),
+          ).map((a) => (
             <label key={a.id}>
               <input
                 type="checkbox"
@@ -89,6 +94,14 @@ export default function Preparation({
             </label>
           ))}
         </div>
+        {!m.agentId && (
+          <button
+            className="btn ghost"
+            onClick={() => setAdjusting(!adjusting)}
+          >
+            {adjusting ? "Ver equipo seleccionado" : "Ajustar equipo"}
+          </button>
+        )}
         <button
           className="btn primary"
           disabled={

@@ -11,9 +11,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { runMission, prepareMission } from "./src/contractor.mjs";
 import { publicCatalog, AREAS, byId } from "./src/catalog.mjs";
-import { businessProfile } from "./src/profile.mjs";
 import { structuredCall, Anthropic, MODEL } from "./src/llm.mjs";
-import { demoCall } from "./src/demo.mjs";
 
 try {
   process.loadEnvFile();
@@ -34,9 +32,8 @@ const MIME = {
   ".json": "application/json",
 };
 
-const DEMO = process.env.CREWFLOW_DEMO === "1";
 const CONFIGURED = !!process.env.ANTHROPIC_API_KEY;
-const mode = DEMO ? "demo" : CONFIGURED ? "claude" : "pending";
+const mode = CONFIGURED ? "claude" : "pending";
 const catalogResponse = JSON.stringify({
   areas: AREAS,
   agentes: publicCatalog(),
@@ -117,7 +114,7 @@ async function handleRequest(req, res) {
     req.method === "POST" &&
     ["/api/mission", "/api/prepare"].includes(url.pathname)
   ) {
-    if (!CONFIGURED && !DEMO) {
+    if (!CONFIGURED) {
       res.writeHead(503);
       return res.end(
         "Configuración pendiente. Define ANTHROPIC_API_KEY en el servidor y reinicia CrewFlow.",
@@ -154,41 +151,20 @@ async function handleRequest(req, res) {
       const controller = new AbortController();
       res.once("close", () => controller.abort());
       try {
-        const profile = DEMO ? businessProfile : parsed.data;
+        const profile = parsed.data;
         const answers = input.answers ?? [];
         if (JSON.stringify(answers).length > 20000) {
           res.writeHead(400);
           return res.end("Las respuestas son demasiado extensas.");
         }
-        const result = DEMO
-          ? {
-              preguntas: [],
-              plan: await demoCall({
-                schema: (await import("./src/schemas.mjs")).PlanSchema,
-                context: { need, profile },
-                signal: controller.signal,
-              }),
-            }
-          : await prepareMission({
-              need,
-              profile,
-              answers,
-              agentId,
-              llm: structuredCall,
-              signal: controller.signal,
-            });
-        if (DEMO && agentId)
-          result.plan = {
-            ...result.plan,
-            equipo: [
-              {
-                agente_id: agentId,
-                mision: need,
-                entregable_esperado: byId[agentId].formato_resultado,
-                depende_de: [],
-              },
-            ],
-          };
+        const result = await prepareMission({
+          need,
+          profile,
+          answers,
+          agentId,
+          llm: structuredCall,
+          signal: controller.signal,
+        });
         const token = result.plan
           ? rememberPreparation({
               need,
@@ -239,7 +215,7 @@ async function handleRequest(req, res) {
         profile,
         approvedPlan: plan,
         solo: !!agentId,
-        llm: DEMO ? demoCall : structuredCall,
+        llm: structuredCall,
         emit,
         signal: controller.signal,
       });

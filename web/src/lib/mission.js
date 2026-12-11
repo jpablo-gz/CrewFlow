@@ -1,7 +1,4 @@
-// Transporte de misiones: usa el servidor (Claude o demo) si está disponible;
-// si no (p. ej. versión publicada estática), ejecuta el motor local en modo demo.
-
-
+// Transporte de misiones mediante la API del servidor.
 export async function detectMode() {
   try {
     const r = await fetch("api/catalog", { signal: AbortSignal.timeout(2500) });

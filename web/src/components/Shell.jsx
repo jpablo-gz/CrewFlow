@@ -17,7 +17,7 @@ const Logo = () => (
 );
 
 export default function Shell({ section, badges, profile, mode, children }) {
-  const modeLabel = mode?.modo === "claude" ? `Claude · ${mode.modelo}` : mode?.modo === "demo" ? "Modo demo" : mode ? "IA pendiente" : "Conectando…";
+  const modeLabel = mode?.modo === "claude" ? `Claude · ${mode.modelo}` : mode ? "IA pendiente" : "Conectando…";
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Navegación principal">
@@ -39,7 +39,7 @@ export default function Shell({ section, badges, profile, mode, children }) {
 
       <header className="mobileTop">
         <Logo />
-        <span className="modeChip"><i className={`live ${mode?.modo === "claude" ? "on" : ""}`} />{mode?.modo === "claude" ? "Claude" : mode?.modo === "demo" ? "Demo" : "IA pendiente"}</span>
+        <span className="modeChip"><i className={`live ${mode?.modo === "claude" ? "on" : ""}`} />{mode?.modo === "claude" ? "Claude" : "IA pendiente"}</span>
       </header>
 
       <main className="main" id="main">{children}</main>

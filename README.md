@@ -23,9 +23,8 @@ Variables del servidor en `.env` o el entorno del proceso
 | `ANTHROPIC_API_KEY` | Clave del proveedor para invocaciones reales |
 | `CREWFLOW_MODEL` | Modelo compatible con salida estructurada, por defecto `claude-opus-5-5` |
 | `PORT` | Puerto local, por defecto `3000` |
-| `CREWFLOW_DEMO` | `1` habilita expresamente los ejemplos ficticios de Café Brújula |
 
-Sin clave, la interfaz permite configurar el negocio y consultar el historial. Muestra configuración de IA pendiente y bloquea nuevas ejecuciones. Para probar ejemplos opcionales, ejecuta `npm run demo`. Las misiones de ese modo se identifican como demostración.
+Sin clave, la interfaz permite configurar el negocio y consultar el historial. Muestra configuración de IA pendiente y bloquea nuevas ejecuciones.
 
 La integración usa `messages.parse` y `output_config.format`, según la [documentación de Anthropic](https://platform.claude.com/docs/en/build-with-claude/structured-outputs). Si una clave o un modelo se rechaza, la aplicación muestra el error del servidor y conserva los resultados ya recibidos.
 
@@ -45,7 +44,7 @@ Los datos pertenecen al navegador y al origen donde usas CrewFlow. Al recargar, 
 
 Esta versión está orientada a uso local por una persona. Una instalación compartida requiere cuentas, almacenamiento del servidor y aislamiento entre usuarios. La exportación JSON es una copia descargable. La restauración de copias y la sincronización entre dispositivos quedan pendientes.
 
-La validación con una clave real debe realizarse en el servidor del usuario. Las pruebas automatizadas usan proveedores de prueba controlados. La aplicación informa los errores de autenticación, red y cuota sin convertirlos en resultados de ejemplo.
+La validación con una clave real debe realizarse en el servidor del usuario. Las pruebas automatizadas usan proveedores de prueba controlados. La aplicación informa los errores de autenticación, red y cuota.
 
 ## Comprobar
 

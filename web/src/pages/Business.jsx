@@ -21,6 +21,75 @@ function Field({ label, value, onChange, type = "text" }) {
     </label>
   );
 }
+function SelectField({ label, value, options, onChange }) {
+  const [custom, setCustom] = useState(
+    Boolean(value) && !options.includes(value),
+  );
+  return (
+    <div className="selectField">
+      <label className="formField">
+        <span>{label}</span>
+        <select
+          value={custom ? "__custom__" : value || ""}
+          onChange={(event) => {
+            const next = event.target.value;
+            setCustom(next === "__custom__");
+            if (next !== "__custom__") onChange(next);
+          }}
+        >
+          <option value="">Sin definir</option>
+          {options.map((option) => (
+            <option value={option} key={option}>
+              {option}
+            </option>
+          ))}
+          <option value="__custom__">Especificar otro</option>
+        </select>
+      </label>
+      {custom && (
+        <Field
+          label={`${label} personalizado`}
+          value={value}
+          onChange={onChange}
+        />
+      )}
+    </div>
+  );
+}
+const PROFILE_OPTIONS = {
+  tipo: [
+    "Comercio",
+    "Servicios profesionales",
+    "Alimentos y bebidas",
+    "Salud y bienestar",
+    "Educación",
+    "Tecnología",
+    "Manufactura",
+    "Construcción",
+    "Turismo y hospitalidad",
+    "Servicios creativos",
+  ],
+  etapa: [
+    "Idea",
+    "Validación",
+    "Inicio de operaciones",
+    "En crecimiento",
+    "Consolidado",
+  ],
+  moneda: [
+    "MXN",
+    "USD",
+    "EUR",
+    "COP",
+    "ARS",
+    "CLP",
+    "PEN",
+    "BRL",
+    "GBP",
+    "CAD",
+  ],
+};
+
 function Notes({ label, value, onChange }) {
   return (
     <label className="formField">
@@ -114,14 +183,24 @@ export default function Business({ profile, onSave, onboarding = false }) {
               ["etapa", "Etapa del negocio"],
               ["ubicacion", "Ubicación o mercado"],
               ["moneda", "Moneda (por ejemplo, MXN o EUR)"],
-            ].map(([key, label]) => (
-              <Field
-                key={key}
-                label={label}
-                value={form[key]}
-                onChange={(v) => set(key, v)}
-              />
-            ))}
+            ].map(([key, label]) =>
+              PROFILE_OPTIONS[key] ? (
+                <SelectField
+                  key={key}
+                  label={label}
+                  value={form[key]}
+                  options={PROFILE_OPTIONS[key]}
+                  onChange={(value) => set(key, value)}
+                />
+              ) : (
+                <Field
+                  key={key}
+                  label={label}
+                  value={form[key]}
+                  onChange={(value) => set(key, value)}
+                />
+              ),
+            )}
           </div>
           <Notes
             label="Clientes y necesidades"

@@ -22,7 +22,6 @@ Quien inicia un negocio suele tener que resolver tareas de muchas especialidades
 
 Personas que están iniciando un negocio o administran un negocio pequeño, con poco tiempo y recursos limitados, que necesitan convertir metas e inquietudes en trabajo concreto.
 
-Para la demo, usar un negocio de prueba, como una cafetería.
 
 ## Promesa
 
@@ -31,7 +30,7 @@ Para la demo, usar un negocio de prueba, como una cafetería.
 ## Cómo funciona
 
 1. **El usuario plantea una necesidad.**  
-   Por ejemplo: “Quiero aumentar las ventas de brownies sin gastar más de $500” o “Necesito saber si mis precios cubren mis costos”.
+   Por ejemplo: “Quiero aumentar las ventas sin gastar más de $500” o “Necesito saber si mis precios cubren mis costos”.
 
 2. **El Contratista revisa el contexto del negocio.**  
    Considera su etapa, tipo de negocio, objetivo, presupuesto, recursos y restricciones. Pregunta solo por la información necesaria.
@@ -138,46 +137,18 @@ El Contratista presenta:
 
 La interfaz debe mostrar el trabajo realizado sin exponer razonamientos internos privados de los modelos.
 
-## Ejemplo de uso
+## Flujo principal
 
-La dueña de una cafetería dice:
+La persona configura su negocio con los datos que conoce, describe una misión y responde las preguntas indispensables. El Contratista propone un equipo que la persona puede ajustar y confirmar. Cada especialista produce un resultado separado y el Contratista integra el trabajo para revisión.
 
-> “Quiero aumentar las ventas de brownies esta semana. Tengo $500 para invertir y no quiero bajar el precio.”
+## Alcance de la primera versión
 
-El Contratista consulta el perfil del negocio y selecciona:
-
-1. **Analista de precios y márgenes**, para identificar costos y límites de oferta.
-2. **Planificador de inventario**, para comprobar cuántos brownies puede ofrecer.
-3. **Planificador de campañas**, para proponer una campaña compatible con el presupuesto.
-
-Si la dueña pide materiales listos para publicar, el Contratista activa después al **Creador de contenido**. Los demás agentes de Marketing permanecen disponibles o en pausa.
-
-El Contratista integra los resultados en una campaña con presupuesto, oferta, calendario y publicaciones listas para revisar.
-
-## Meta del prototipo para el hackathon
-
-Demostrar que el Contratista puede formar un equipo a la medida, no activar una plantilla fija de todos los agentes.
-
-La demo debe mostrar que:
-
-1. El usuario describe una necesidad de negocio.
-2. El Contratista revisa el perfil y selecciona agentes concretos de distintas áreas.
-3. Al menos dos agentes producen resultados distintos y verificables.
-4. Un especialista adicional puede activarse solo cuando el resultado lo requiere.
-5. El Contratista integra los entregables en un plan o material utilizable.
-6. Los agentes que no se necesitan quedan disponibles o en pausa.
-
-## Alcance recomendado para tres días
-
-- Crear un perfil de negocio de prueba con etapa, presupuesto, objetivos y datos básicos.
-- Implementar al Contratista y un catálogo pequeño de agentes con capacidades y entregables definidos.
-- Implementar a fondo cuatro especialistas: Analista de precios y márgenes, Planificador de inventario, Planificador de campañas y Creador de contenido.
-- Usar una misión de demostración para una cafetería.
-- Mostrar visualmente cómo el Contratista activa especialistas, asigna trabajo, recibe resultados y deja agentes en pausa.
-- Generar un entregable integrado, como una campaña lista para revisar con presupuesto y publicaciones.
-- Usar datos de prueba y pedir aprobación antes de cualquier acción externa.
-
-Para el hackathon, “contratar” agentes debe significar seleccionar módulos especialistas ya definidos del catálogo. Crear agentes nuevos de manera automática queda fuera del prototipo.
+- Perfil editable para productos o servicios, con datos opcionales.
+- Quince especialistas con herramientas e instrucciones propias.
+- Preparación de misiones, confirmación del equipo y ejecución según dependencias.
+- Historial, entregables y decisiones persistentes en el navegador.
+- Interfaz con tipografía Inter, formulario compacto y acceso a misiones recientes.
+- Integración del proveedor de IA desde el servidor con una clave propia.
 
 ## Fuera del alcance inicial
 
@@ -199,7 +170,7 @@ Una persona sin experiencia técnica puede explicar una necesidad de negocio y v
 - Quince especialistas independientes con instrucciones, contexto y herramientas delimitadas. El Contratista revisa faltantes, pide aclaraciones y solicita confirmación del equipo antes de ejecutar.
 - Misiones, resultados individuales, decisiones y revisiones se conservan. Cada misión guarda una copia del perfil utilizado. Se pueden exportar entregables Markdown y una copia de los datos JSON.
 - Visualizaciones de costos, ventas históricas, existencias, distribución de gastos, embudo de ventas y cronograma. La falta de datos se presenta explícitamente.
-- La IA real requiere ANTHROPIC_API_KEY del servidor. El modo de ejemplo se habilita expresamente y utiliza datos ficticios identificados.
+- La ejecución requiere ANTHROPIC_API_KEY del servidor.
 - La mascota aprobada representa al Contratista y la marca del producto. Los especialistas conservan sus colores.
 
 ## Validación y trabajo pendiente

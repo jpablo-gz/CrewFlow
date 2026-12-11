@@ -1,23 +1,89 @@
-import { useRef, useState } from "react";
-import { motion } from "motion/react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, Square } from "lucide-react";
 import Background from "../components/Background.jsx";
-import { AgentIcon, ProgressBar, StatusPill, ease } from "../components/ui.jsx";
+import { AgentIcon, ProgressBar, StatusPill } from "../components/ui.jsx";
 import { href } from "../lib/router.js";
 import { MISSION_STATUS, progress, timeAgo } from "../lib/store.js";
 
-const EXAMPLES = [
-  { label: "Aumentar ventas", text: "Quiero aumentar las ventas de mi negocio. Ayúdame a definir una prueba para esta semana." },
-  { label: "Campaña con materiales listos", text: "Necesito una campaña para mis productos o servicios, con publicaciones listas para revisar." },
-  { label: "¿Mis precios cubren costos?", text: "Necesito saber si mis precios cubren mis costos." },
-  { label: "Pronóstico y compras", text: "¿Cuánto voy a vender las próximas semanas y qué insumos necesito comprar?" },
-  { label: "Que mis clientes regresen", text: "Quiero que mis clientes regresen más seguido y recuperar a los que dejaron de venir." },
-  { label: "Competencia y oportunidades", text: "¿Qué está haciendo la competencia cerca de mí y qué oportunidad tengo en las tardes?" },
-];
-
-export default function Home({ running, recent, ready, onStart, onCancel, mode }) {
+export default function Home({
+  running,
+  recent,
+  ready,
+  onStart,
+  onCancel,
+  mode,
+}) {
   const [text, setText] = useState("");
-  const ref = useRef();
+  const inputRef = useRef(null);
+  const homeRef = useRef(null);
+  const introRef = useRef(null);
+  const composerRef = useRef(null);
+  const measureRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const home = homeRef.current;
+    const intro = introRef.current;
+    const composer = composerRef.current;
+    let topInset = 0;
+    let fadeDistance = 1;
+
+    const updateScroll = () => {
+      const distance = Math.max(
+        0,
+        -home.getBoundingClientRect().top + topInset,
+      );
+      home.style.setProperty(
+        "--intro-opacity",
+        Math.max(0, 1 - distance / fadeDistance),
+      );
+      composer.classList.toggle(
+        "isDocked",
+        composer.getBoundingClientRect().top <= topInset + 17,
+      );
+    };
+    const measure = () => {
+      topInset =
+        document.querySelector(".mobileTop")?.getBoundingClientRect().height ||
+        0;
+      const bottomInset =
+        document.querySelector(".tabbar")?.getBoundingClientRect().height || 0;
+      const available = window.innerHeight - topInset - bottomInset;
+      const groupHeight = intro.offsetHeight + composer.offsetHeight;
+      const space = Math.max(24, (available - groupHeight) / 2);
+      home.style.setProperty("--home-start-space", `${space}px`);
+      home.style.setProperty("--home-end-space", `${space + bottomInset}px`);
+      home.style.setProperty("--home-top-inset", `${topInset}px`);
+      home.style.setProperty("--composer-height", `${composer.offsetHeight}px`);
+      home.style.setProperty(
+        "--home-main-bottom",
+        getComputedStyle(home.parentElement).paddingBottom,
+      );
+      fadeDistance = Math.max(1, space + intro.offsetHeight * 0.7);
+      updateScroll();
+    };
+    // Update only CSS values so scrolling never re-renders the input.
+    const onScroll = updateScroll;
+    measureRef.current = measure;
+    const observer = new ResizeObserver(measure);
+    observer.observe(intro);
+    observer.observe(composer);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", measure);
+      measureRef.current = null;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+    measureRef.current?.();
+  }, [text, mode?.modo]);
   const blocked = !!running;
   const canSend = ready && !blocked && text.trim().length > 0;
 
@@ -29,84 +95,121 @@ export default function Home({ running, recent, ready, onStart, onCancel, mode }
   };
 
   return (
-    <div className="page home">
-      <section className="homeHero">
+    <div className="page home" ref={homeRef}>
+      <div className="homeBackdrop">
         <Background />
-        <motion.div className="homeInner" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease }}>
-          <img className="contractorPortrait" src={`${import.meta.env.BASE_URL}crewflow-mascot.png`} width="72" height="72" alt="Contratista de CrewFlow" />
-          <span className="kicker">Contratista</span>
-          {mode?.modo === 'pending' && <div className="configNotice" role="status"><b>Configuración de IA pendiente</b><p>Configura ANTHROPIC_API_KEY en el archivo .env del servidor y reinicia CrewFlow. El administrador del servidor puede consultar README.md.</p></div>}
-          {mode?.modo === 'demo' && <p className="configNotice">Modo demo opcional. Las respuestas usan ejemplos ficticios de Café Brújula.</p>}
-          <h1>¿Qué necesita tu negocio <em>hoy</em>?</h1>
-          <p className="lede">Describe el reto. El Contratista arma el equipo, coordina el trabajo y te entrega un plan para revisar.</p>
+      </div>
+      <div className="homeIntro" ref={introRef}>
+        <img
+          className="contractorPortrait"
+          src={`${import.meta.env.BASE_URL}crewflow-mascot.png`}
+          width="72"
+          height="72"
+          alt="Contratista de CrewFlow"
+        />
+        <h1>
+          ¿Qué necesita tu negocio <span>hoy</span>?
+        </h1>
+      </div>
+      <div className="homeComposer" ref={composerRef}>
+        <form className="missionForm" onSubmit={submit}>
+          <label htmlFor="need" className="srOnly">
+            Describe el problema a resolver sobre tu negocio
+          </label>
+          <textarea
+            id="need"
+            ref={inputRef}
+            rows={1}
+            maxLength={2000}
+            value={text}
+            placeholder="describe el problema a resolver sobre tu negocio"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            disabled={blocked}
+          />
+          <button
+            className="btn primary missionSend"
+            type="submit"
+            disabled={!canSend}
+          >
+            enviar
+          </button>
+        </form>
+        {mode?.modo === "pending" && (
+          <details className="homeSetup">
+            <summary>Configuración de IA pendiente</summary>
+            <p>
+              Configura ANTHROPIC_API_KEY en .env y reinicia CrewFlow. Consulta
+              README.md para las instrucciones.
+            </p>
+          </details>
+        )}
+      </div>
 
-          <form className="missionForm" onSubmit={submit}>
-            <label htmlFor="need" className="srOnly">Describe qué necesita tu negocio</label>
-            <textarea
-              id="need"
-              ref={ref}
-              rows={4}
-              maxLength={2000}
-              value={text}
-              placeholder="Describe el trabajo que necesitas, el resultado esperado y los límites que conoces."
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); }
-              }}
-              disabled={blocked}
-            />
-            <div className="formFoot">
-              <span className="hint">{blocked ? "Hay una misión en curso. Espera a que termine o cancélala." : "Enter para encargar · Shift + Enter para otra línea"}</span>
-              <button className="btn primary lg" type="submit" disabled={!canSend}>
-                Encargar misión <ArrowRight size={17} />
-              </button>
+      <section className="homeSecondary">
+        {running && (
+          <div className="activeMission card">
+            <div className="amTop">
+              <StatusPill k="active">En curso</StatusPill>
+              <span className="muted">{timeAgo(running.createdAt)}</span>
             </div>
-          </form>
-
-          <div className="examples" aria-label="Ejemplos de solicitudes">
-            <span className="exLabel">Prueba con</span>
-            {EXAMPLES.map((x) => (
-              <button key={x.label} type="button" className="chip" onClick={() => { setText(x.text); ref.current?.focus(); }} disabled={blocked}>{x.label}</button>
-            ))}
-          </div>
-        </motion.div>
-      </section>
-
-      {(running || recent.length > 0) && (
-        <section className="homeSecondary">
-          {running && (
-            <div className="activeMission card">
-              <div className="amTop">
-                <StatusPill k="active">En curso</StatusPill>
-                <span className="muted">{timeAgo(running.createdAt)}</span>
-              </div>
-              <a className="amNeed" href={href(`/misiones/${running.id}`)}>{running.need}</a>
-              <ProgressBar value={progress(running)} />
-              <div className="amFoot">
-                <span className="team">{running.team.map((t) => <AgentIcon key={t.agente_id} id={t.agente_id} size={26} />)}</span>
-                <button className="btn ghost sm" onClick={() => onCancel(running.id)}><Square size={11} fill="currentColor" /> Cancelar</button>
-                <a className="btn primary sm" href={href(`/misiones/${running.id}`)}>Ver misión <ArrowRight size={14} /></a>
-              </div>
-            </div>
-          )}
-          {recent.length > 0 && (
-            <div className="recent">
-              <div className="secHead"><h2>Recientes</h2><a href={href("/misiones")}>Ver todas</a></div>
-              <ul>
-                {recent.map((m) => (
-                  <li key={m.id}>
-                    <a href={href(`/misiones/${m.id}`)}>
-                      <span className="rNeed">{m.need}</span>
-                      <StatusPill k={MISSION_STATUS[m.phase].k}>{MISSION_STATUS[m.phase].label}</StatusPill>
-                      <span className="muted rTime">{timeAgo(m.createdAt)}</span>
-                    </a>
-                  </li>
+            <a className="amNeed" href={href(`/misiones/${running.id}`)}>
+              {running.need}
+            </a>
+            <ProgressBar value={progress(running)} />
+            <div className="amFoot">
+              <span className="team">
+                {running.team.map((t) => (
+                  <AgentIcon key={t.agente_id} id={t.agente_id} size={26} />
                 ))}
-              </ul>
+              </span>
+              <button
+                className="btn ghost sm"
+                onClick={() => onCancel(running.id)}
+              >
+                <Square size={11} fill="currentColor" /> Cancelar
+              </button>
+              <a
+                className="btn primary sm"
+                href={href(`/misiones/${running.id}`)}
+              >
+                Ver misión <ArrowRight size={14} />
+              </a>
             </div>
+          </div>
+        )}
+        <div className="recent">
+          <div className="secHead">
+            <h2>Recientes</h2>
+            <a href={href("/misiones")}>Ver todas</a>
+          </div>
+          {!recent.length && (
+            <p className="muted">Tus misiones aparecerán aquí.</p>
           )}
-        </section>
-      )}
+          <ul>
+            {recent.map((m) => (
+              <li key={m.id}>
+                <a href={href(`/misiones/${m.id}`)}>
+                  <span className="rNeed">{m.need}</span>
+                  <StatusPill k={MISSION_STATUS[m.phase].k}>
+                    {MISSION_STATUS[m.phase].label}
+                  </StatusPill>
+                  <span className="muted rTime">{timeAgo(m.createdAt)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
     </div>
   );
 }

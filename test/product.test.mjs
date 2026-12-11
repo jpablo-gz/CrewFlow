@@ -231,8 +231,12 @@ test("historial recupera decisiones y entregables e interrumpe tareas al recarga
       "approve",
       { id: "m1", key: "decision-1", value: "ok" },
     ]);
+    state = reducer(state, ['create',{id:'legacy-example',need:'Registro ficticio',profile:emptyBusiness()}]);
+    state.missions['legacy-example'].modo = 'demo';
     saveState(state);
     const restored = loadState();
+    assert.deepEqual(restored.order,['m1']);
+    assert.equal(restored.missions['legacy-example'],undefined);
     assert.equal(restored.missions.m1.phase, "canceled");
     assert.equal(restored.missions.m1.approvals["decision-1"], "ok");
     assert.equal(

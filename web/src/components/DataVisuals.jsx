@@ -1,26 +1,6 @@
 import { productEconomics } from "../../../src/finance.mjs";
 import { demandForecast } from "../../../src/analytics.mjs";
-export default function DataVisuals({ profile, id, actions }) {
-  if (actions?.length)
-    return (
-      <figure className="dataVisual">
-        <figcaption>Cronograma de la propuesta</figcaption>
-        <ol className="timeline">
-          {actions.map((a, i) => (
-            <li key={i}>
-              <strong>{a.cuando}</strong>
-              <span>
-                {a.accion} · {a.responsable}
-              </span>
-            </li>
-          ))}
-        </ol>
-        <small>
-          Periodo indicado en cada tarea · Fuente del plan integrado · Fechas
-          sujetas a revisión
-        </small>
-      </figure>
-    );
+export default function DataVisuals({ profile, id }) {
   if (!profile) return null;
   let rows = [],
     title = "",
@@ -57,8 +37,7 @@ export default function DataVisuals({ profile, id, actions }) {
         label: `${e.insumo} (${e.unidad || "unidad pendiente"})`,
         value: e.cantidad,
       }));
-    note =
-      "Las barras usan escalas individuales. Cada insumo conserva su unidad.";
+    note = "Cada insumo conserva su unidad de medida.";
   } else if (id === "ventas_conversion") {
     title = "Embudo de ventas registrado";
     unit = "Personas por etapa";
@@ -71,14 +50,7 @@ export default function DataVisuals({ profile, id, actions }) {
       .filter((e) => Number.isFinite(e.cantidad))
       .map((e) => ({ label: e.paso, value: e.cantidad }));
   } else return null;
-  if (!rows.length)
-    return (
-      <p className="configNotice">
-        Faltan datos para visualizar este análisis. Agrega costos, ventas o
-        existencias en Negocio. El entregable puede describir los datos
-        necesarios.
-      </p>
-    );
+  if (rows.length < 2) return null;
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
   const isTime = id === "prediccion_demanda" || id === "metricas_negocio";
@@ -149,12 +121,14 @@ export default function DataVisuals({ profile, id, actions }) {
             <tr key={i}>
               <td>{r.label}</td>
               <td>
-                <span
-                  className="dataBar"
-                  style={{
-                    width: `${(Math.abs(r.value) / (title === "Existencias registradas" ? Math.max(1, Math.abs(r.value)) : max)) * 75}%`,
-                  }}
-                />
+                {!isTime &&
+                  ["analista_financiero", "fidelizacion"].includes(id) &&
+                  rows.some((row) => row.value !== rows[0].value) && (
+                    <span
+                      className="dataBar"
+                      style={{ width: `${(Math.abs(r.value) / max) * 60}%` }}
+                    />
+                  )}
                 {r.value.toLocaleString("es-MX")}
               </td>
             </tr>

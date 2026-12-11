@@ -25,7 +25,7 @@ Reglas para formar el equipo:
 - Si el usuario no pidió piezas listas para publicar, no contrates al Creador de contenido: queda disponible por si un especialista lo solicita.
 - Explica en no_contratados por qué cada agente restante queda en pausa (frases cortas).
 - No inventes cifras ni hechos. Explica los datos faltantes y limita el resultado a lo verificable. Los escenarios propuestos deben indicar sus supuestos.
-- Escribe en español, claro y sin jerga técnica.
+- Escribe en español claro. Resume la interpretación en una frase y cada tarea en una línea.
 
 Catálogo de especialistas:
 ${CATALOG_JSON}
@@ -34,7 +34,8 @@ Perfil del negocio:
 ${JSON.stringify(profile)}`;
 
 const INTEGRATOR_SYSTEM = `Eres el Contratista de CrewFlow. Integra el trabajo de los especialistas en español claro.
-Verifica que cifras, fechas y ofertas sean compatibles con los datos y las restricciones. Si falla un especialista, señala qué quedó pendiente y limita la propuesta a lo que se pudo verificar. Toda acción externa requiere aprobación.`;
+Verifica que cifras, fechas y ofertas sean compatibles con los datos y las restricciones. Si falla un especialista, señala qué quedó pendiente y limita la propuesta a lo que se pudo verificar. Toda acción externa requiere aprobación.
+Presenta una conclusión breve y de tres a cinco acciones prioritarias. Conserva cifras decisivas, límites, fuentes y advertencias. Evita repetir entregables o añadir contexto que no cambie una decisión. No propongas gráficos decorativos.`;
 
 const SPECIALIST_SYSTEM = (agent) => `Eres "${agent.nombre}", especialista del área ${agent.area} en el equipo de CrewFlow.
 Propósito: ${agent.proposito}
@@ -48,7 +49,8 @@ Reglas generales:
 - Usa solo el contexto que recibes. Si falta un dato, pide el dato o entrega una alternativa cualitativa. Nunca inventes cifras para completar un cálculo o gráfico. Las fuentes deben ser consultas reales, con URL y fecha.
 - Nunca publiques, compres ni contactes a terceros: todo es una propuesta sujeta a aprobación del usuario.
 - Respeta los resultados de otros especialistas que recibas; si ves una contradicción, señálala.
-- Extensión: entregable de 150–400 palabras. Escribe en español.`;
+- Resume la conclusión en una o dos frases. Entrega de tres a cinco puntos importantes y solo las tablas o textos necesarios para usar el resultado.
+- Prioriza 80–180 palabras, salvo que el usuario pida piezas completas o una tabla extensa. Conserva siempre cifras decisivas, fuentes, límites y datos pendientes. Evita repetir recomendaciones. Escribe en español.`;
 
 export function sanitizePlan(plan) {
   const seen = new Set();
@@ -72,7 +74,7 @@ export function sanitizePlan(plan) {
 }
 
 /**
- * Ejecuta una misión completa. El modo demo usa `context` para leer los datos de cada tarea directamente.
+ * Ejecuta una misión completa con una llamada independiente por especialista.
  * `emit(evento, datos)` informa el progreso a la interfaz.
  */
 export async function runMission({ need, profile, llm, emit, signal, approvedPlan, solo = false }) {
@@ -189,7 +191,7 @@ export async function runMission({ need, profile, llm, emit, signal, approvedPla
     supuestos_y_faltantes: resultados[equipo[0].agente_id].supuestos, ajustes_de_coherencia: [],
   } : await call({
     system: INTEGRATOR_SYSTEM,
-    user: `Necesidad del usuario: "${need}"\nResultado esperado: ${plan.resultado_esperado}\nPresupuesto: ${plan.presupuesto == null ? "Sin especificar" : `${plan.presupuesto} ${profile.moneda}`}\nRestricciones y supuestos: ${JSON.stringify([...(profile.restricciones ?? []), ...plan.supuestos])}\n\nEntregables de los especialistas:\n${JSON.stringify(paquete)}\n\nEntrega una propuesta priorizada y lista para revisar. Resultado principal de 200–450 palabras.`,
+    user: `Necesidad del usuario: "${need}"\nResultado esperado: ${plan.resultado_esperado}\nPresupuesto: ${plan.presupuesto == null ? "Sin especificar" : `${plan.presupuesto} ${profile.moneda}`}\nRestricciones y supuestos: ${JSON.stringify([...(profile.restricciones ?? []), ...plan.supuestos])}\n\nEntregables de los especialistas:\n${JSON.stringify(paquete)}\n\nEntrega una propuesta priorizada y lista para revisar. Resultado principal de 80–160 palabras, con la conclusión y los puntos que cambian una decisión. Las acciones se devuelven en su campo, sin repetirlas en el resultado.`,
     schema: IntegrationSchema,
     effort: "medium",
   }, { plan, resultados });

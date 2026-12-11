@@ -87,7 +87,6 @@ export function DeliverableDetail({ m, dkey, onApprove }) {
           <a className="inlineLink" href={href(`/misiones/${m.id}`)}>Ver misión →</a>
         </>}
       />
-      {m.modo === "demo" && <p className="configNotice">Demostración con datos ficticios.</p>}
       <div className="formActions"><button className="btn primary" onClick={() => download(`crewflow-${m.id}-${dkey}.md`,deliverableText(m,dkey),'text/markdown;charset=utf-8')}>Exportar Markdown</button><button className="btn ghost" onClick={async () => {try {await navigator.clipboard.writeText(deliverableText(m,dkey)); setCopyStatus('Copiado.');} catch {setCopyStatus('No se pudo copiar. Usa Exportar Markdown.');}}}>Copiar</button><span role="status">{copyStatus}</span></div>
       <article className="card reader">
         {isResult

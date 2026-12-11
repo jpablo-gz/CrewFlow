@@ -92,7 +92,6 @@ test(
         PORT: String(port),
         ANTHROPIC_API_KEY: "test-only-key",
         ANTHROPIC_BASE_URL: `http://127.0.0.1:${providerPort}`,
-        CREWFLOW_DEMO: "0",
       },
       stdio: "pipe",
     });
