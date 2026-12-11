@@ -1,0 +1,190 @@
+// El Contratista: planea el equipo, coordina dependencias, activa refuerzos
+// cuando un resultado lo requiere e integra los entregables.
+import { catalog, byId, publicCatalog } from "./catalog.mjs";
+import { PlanSchema, DeliverableSchema, IntegrationSchema } from "./schemas.mjs";
+
+export const ESTADOS = {
+  disponible: "Disponible",
+  activo: "Activo",
+  esperando: "Esperando información",
+  completado: "Completado",
+  pausa: "En pausa",
+  error: "Con error",
+};
+
+const MAX_REFUERZOS = 2;
+const CATALOG_JSON = JSON.stringify(publicCatalog());
+
+const CONTRACTOR_SYSTEM = (profile) => `Eres el Contratista de CrewFlow: socio virtual y coordinador de un negocio en etapa inicial.
+Tu trabajo es entender la necesidad del usuario y formar un equipo A LA MEDIDA con especialistas del catálogo.
+
+Reglas para formar el equipo:
+- Las áreas solo clasifican; contratas agentes concretos, nunca un área completa.
+- Activa solo a quienes aporten algo necesario para ESTA misión. Activar a todos es un error.
+- Usa depende_de cuando un especialista necesita el resultado de otro (p. ej., una campaña depende de los límites de margen). Si las tareas son independientes, deja depende_de vacío para que trabajen en paralelo.
+- Si el usuario no pidió piezas listas para publicar, no contrates al Creador de contenido: queda disponible por si un especialista lo solicita.
+- Explica en no_contratados por qué cada agente restante queda en pausa (frases cortas).
+- No detengas la misión por datos faltantes: anótalos como supuestos.
+- Escribe en español, claro y sin jerga técnica.
+
+Catálogo de especialistas:
+${CATALOG_JSON}
+
+Perfil del negocio:
+${JSON.stringify(profile)}`;
+
+const INTEGRATOR_SYSTEM = `Eres el Contratista de CrewFlow. Integra el trabajo de los especialistas en español claro.
+Verifica que cifras, fechas y ofertas sean compatibles con los datos y las restricciones. Si falla un especialista, señala qué quedó pendiente y limita la propuesta a lo que se pudo verificar. Toda acción externa requiere aprobación.`;
+
+const SPECIALIST_SYSTEM = (agent) => `Eres "${agent.nombre}", especialista del área ${agent.area} en el equipo de CrewFlow.
+Propósito: ${agent.proposito}
+Capacidades: ${agent.capacidades.join("; ")}.
+Herramientas: ${agent.herramientas.join("; ")}.
+Formato del entregable: ${agent.formato_resultado}
+Límites: ${agent.limites.join("; ")}.
+
+Reglas generales:
+- Entrega trabajo terminado y utilizable, no consejos genéricos. Sé concreto con cifras, fechas y textos.
+- Usa solo el contexto que recibes; si falta un dato, haz un supuesto razonable y decláralo.
+- Nunca publiques, compres ni contactes a terceros: todo es una propuesta sujeta a aprobación del usuario.
+- Respeta los resultados de otros especialistas que recibas; si ves una contradicción, señálala.
+- Extensión: entregable de 150–400 palabras. Escribe en español.`;
+
+function sanitizePlan(plan) {
+  const seen = new Set();
+  const equipo = plan.equipo
+    .filter((m) => Object.hasOwn(byId, m.agente_id) && !seen.has(m.agente_id) && seen.add(m.agente_id))
+    .map((m) => ({ ...m }));
+  const ids = new Set(equipo.map((m) => m.agente_id));
+  for (const m of equipo) m.depende_de = [...new Set(m.depende_de)].filter((d) => ids.has(d) && d !== m.agente_id);
+  // Romper ciclos: si una ronda no puede avanzar, se liberan las dependencias.
+  const done = new Set();
+  let pending = [...equipo];
+  while (pending.length) {
+    const ready = pending.filter((m) => m.depende_de.every((d) => done.has(d)));
+    if (!ready.length) { pending[0].depende_de = []; continue; }
+    ready.forEach((m) => done.add(m.agente_id));
+    pending = pending.filter((m) => !done.has(m.agente_id));
+  }
+  const motivos = Object.fromEntries(plan.no_contratados.map((n) => [n.agente_id, n.motivo]));
+  const no_contratados = catalog.filter((a) => !ids.has(a.id)).map((a) => ({ agente_id: a.id, motivo: motivos[a.id] || "No se necesita para esta misión." }));
+  return { ...plan, equipo, no_contratados };
+}
+
+/**
+ * Ejecuta una misión completa. El modo demo usa `context` para leer los datos de cada tarea directamente.
+ * `emit(evento, datos)` informa el progreso a la interfaz.
+ */
+export async function runMission({ need, profile, llm, emit, signal }) {
+  signal?.throwIfAborted();
+  const call = async (options, context) => {
+    signal?.throwIfAborted();
+    const output = await llm({ ...options, context: { need, profile, ...context }, signal });
+    signal?.throwIfAborted();
+    return output;
+  };
+  const estados = Object.fromEntries(catalog.map((a) => [a.id, ESTADOS.disponible]));
+  const setEstado = (id, estado, nota) => { estados[id] = estado; emit("estado", { agente_id: id, estado, nota }); };
+
+  // 1–3. Revisar contexto y seleccionar especialistas.
+  emit("contratista", { fase: "analizando", mensaje: "Revisando el perfil del negocio y la necesidad…" });
+  const rawPlan = await call({
+    system: CONTRACTOR_SYSTEM(profile),
+    user: `Necesidad del usuario:\n"""${need}"""\n\nForma el equipo para esta misión.`,
+    schema: PlanSchema,
+    effort: "medium",
+  });
+  const plan = sanitizePlan(rawPlan);
+  emit("plan", plan);
+  signal?.throwIfAborted();
+  for (const n of plan.no_contratados) setEstado(n.agente_id, ESTADOS.pausa, n.motivo);
+  for (const m of plan.equipo.filter((m) => m.depende_de.length)) {
+    setEstado(m.agente_id, ESTADOS.esperando, `Espera a: ${m.depende_de.map((d) => byId[d].nombre).join(", ")}`);
+  }
+
+  // 4. Cada especialista empieza en cuanto terminan sus propias dependencias.
+  const resultados = {};
+  const equipo = [...plan.equipo];
+  let refuerzos = 0;
+
+  const runAgent = async (m) => {
+    const agent = byId[m.agente_id];
+    setEstado(agent.id, ESTADOS.activo, m.mision);
+    const insumos = m.depende_de.map((d) => ({ de: byId[d].nombre, resumen: resultados[d].resumen, entregable: resultados[d].entregable, error: resultados[d].error }));
+    const user = [
+      `Misión asignada por el Contratista: ${m.mision}`,
+      `Entregable esperado: ${m.entregable_esperado}`,
+      `Necesidad original del usuario: "${need}"`,
+      plan.presupuesto != null ? `Presupuesto de la misión: ${plan.presupuesto} ${profile.moneda}` : "",
+      `Contexto del negocio (solo lo necesario para tu tarea):\n${JSON.stringify(agent.contexto(profile, plan))}`,
+      insumos.length ? `Resultados de otros especialistas (si falló alguno, declara lo que queda sin verificar):\n${JSON.stringify(insumos)}` : "",
+    ].filter(Boolean).join("\n\n");
+    try {
+      const out = await call({ system: SPECIALIST_SYSTEM(agent), user, schema: DeliverableSchema, effort: "medium", webSearch: !!agent.usaWeb }, { agentId: agent.id, plan });
+      resultados[agent.id] = out;
+      setEstado(agent.id, ESTADOS.completado, out.resumen);
+      emit("entregable", { agente_id: agent.id, ...out });
+      return out;
+    } catch (err) {
+      signal?.throwIfAborted();
+      const mensaje = err?.message || String(err);
+      resultados[agent.id] = { error: true, resumen: `No pudo completar su tarea: ${mensaje}`, entregable: "", supuestos: [], datos_usados: [], fuentes: [], preguntas_pendientes: [], decisiones_para_aprobar: [] };
+      setEstado(agent.id, ESTADOS.error, mensaje);
+      emit("entregable", { agente_id: agent.id, ...resultados[agent.id] });
+    }
+  };
+
+  const assignments = new Map(equipo.map((m) => [m.agente_id, m]));
+  const executions = new Map();
+  function schedule(id) {
+    if (executions.has(id)) return executions.get(id);
+    const assignment = assignments.get(id);
+    const execution = Promise.all(assignment.depende_de.map(schedule)).then(async () => {
+      signal?.throwIfAborted();
+      const out = await runAgent(assignment);
+      const req = out?.solicitar_especialista;
+      if (!req || !Object.hasOwn(byId, req.agente_id)) return;
+      if (assignments.has(req.agente_id) || refuerzos >= MAX_REFUERZOS) return;
+      refuerzos++;
+      const solicitante = id;
+      const nueva = { agente_id: req.agente_id, mision: req.mision, entregable_esperado: byId[req.agente_id].formato_resultado, depende_de: [solicitante], refuerzo: true };
+      equipo.push(nueva);
+      assignments.set(nueva.agente_id, nueva);
+      emit("refuerzo", { agente_id: req.agente_id, solicitado_por: solicitante, motivo: req.motivo, mision: req.mision });
+      setEstado(req.agente_id, ESTADOS.esperando, `Activado a pedido de ${byId[solicitante].nombre}`);
+      schedule(nueva.agente_id);
+    });
+    // Los refuerzos pueden registrarse mientras el Contratista espera al equipo inicial.
+    execution.catch(() => {});
+    executions.set(id, execution);
+    return execution;
+  }
+
+  equipo.forEach((m) => schedule(m.agente_id));
+  for (let count = 0; count < executions.size;) {
+    count = executions.size;
+    await Promise.all(executions.values());
+  }
+
+  // 5. Integrar.
+  emit("contratista", { fase: "integrando", mensaje: "Integrando los entregables y revisando que sean compatibles…" });
+  const paquete = equipo.map((m) => {
+    const { solicitar_especialista, ...resultado } = resultados[m.agente_id];
+    return { especialista: byId[m.agente_id].nombre, mision: m.mision, ...resultado };
+  });
+  const final = await call({
+    system: INTEGRATOR_SYSTEM,
+    user: `Necesidad del usuario: "${need}"\nResultado esperado: ${plan.resultado_esperado}\nPresupuesto: ${plan.presupuesto == null ? "Sin especificar" : `${plan.presupuesto} ${profile.moneda}`}\nRestricciones y supuestos: ${JSON.stringify([...(profile.restricciones ?? []), ...plan.supuestos])}\n\nEntregables de los especialistas:\n${JSON.stringify(paquete)}\n\nEntrega una propuesta priorizada y lista para revisar. Resultado principal de 200–450 palabras.`,
+    schema: IntegrationSchema,
+    effort: "medium",
+  }, { plan, resultados });
+  emit("final", final);
+  emit("contratista", { fase: "listo", mensaje: "Propuesta lista. Nada se publica, compra ni envía sin tu aprobación." });
+  return {
+    plan: { ...plan, no_contratados: plan.no_contratados.filter((n) => !assignments.has(n.agente_id)) },
+    equipo,
+    resultados,
+    final,
+    estados,
+  };
+}

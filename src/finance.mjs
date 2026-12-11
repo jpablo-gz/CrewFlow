@@ -1,0 +1,69 @@
+// Cálculos financieros deterministas. Los agentes de Finanzas reciben estos
+// resultados como datos visibles; no los calcula el modelo.
+
+const round = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
+
+export function productEconomics(profile) {
+  const fee = profile.finanzas.comision_tarjeta_pct / 100;
+  return profile.productos.map((p) => {
+    const costo_variable = p.costo_ingredientes + p.empaque + p.precio * fee;
+    const contribucion = p.precio - costo_variable;
+    return {
+      producto: p.nombre,
+      precio: p.precio,
+      costo_variable: round(costo_variable),
+      contribucion_unitaria: round(contribucion),
+      margen_contribucion_pct: round((contribucion / p.precio) * 100, 1),
+      ventas_semana: p.ventas_semana,
+      contribucion_semana: round(contribucion * p.ventas_semana),
+      precio_minimo_margen_60pct: round((p.costo_ingredientes + p.empaque) / (1 - 0.6 - fee)),
+    };
+  });
+}
+
+export function breakEven(profile) {
+  const fijos = Object.values(profile.finanzas.gastos_fijos_mes).reduce((a, b) => a + b, 0);
+  const econ = productEconomics(profile);
+  const ventasSem = econ.reduce((a, e) => a + e.precio * e.ventas_semana, 0);
+  const contribSem = econ.reduce((a, e) => a + e.contribucion_semana, 0);
+  const margenPonderado = contribSem / ventasSem;
+  return {
+    gastos_fijos_mes: fijos,
+    margen_contribucion_ponderado_pct: round(margenPonderado * 100, 1),
+    ventas_equilibrio_mes: round(fijos / margenPonderado, 0),
+    ventas_mes_promedio: profile.finanzas.ventas_mes_promedio,
+    utilidad_operativa_estimada_mes: round(profile.finanzas.ventas_mes_promedio * margenPonderado - fijos, 0),
+  };
+}
+
+// Unidades extra que deben venderse para recuperar una inversión.
+export function paybackUnits(profile, productId, inversion) {
+  const p = profile.productos.find((x) => x.id === productId);
+  if (!p) return null;
+  const e = productEconomics({ ...profile, productos: [p] })[0];
+  return { producto: p.nombre, inversion, contribucion_unitaria: e.contribucion_unitaria, unidades_para_recuperar: Math.ceil(inversion / e.contribucion_unitaria) };
+}
+
+// Proyección de caja semanal simple (4 semanas). gastosExtra: { [semana]: monto }
+export function cashFlowProjection(profile, gastosExtra = {}) {
+  const fijosSem = Object.values(profile.finanzas.gastos_fijos_mes).reduce((a, b) => a + b, 0) / 4.33;
+  const econ = productEconomics(profile);
+  const ingresoSem = profile.finanzas.ventas_mes_promedio / 4.33;
+  const margen = econ.reduce((a, e) => a + e.contribucion_semana, 0) / econ.reduce((a, e) => a + e.precio * e.ventas_semana, 0);
+  let caja = profile.finanzas.caja_disponible;
+  return [1, 2, 3, 4].map((s) => {
+    const gastoExtraSemana = gastosExtra[s] || 0;
+    const neto = ingresoSem * margen - fijosSem - gastoExtraSemana;
+    caja += neto;
+    return { semana: s, ingresos: round(ingresoSem, 0), costos_variables: round(ingresoSem * (1 - margen), 0), gastos_fijos: round(fijosSem, 0), gasto_extra: gastoExtraSemana, flujo_neto: round(neto, 0), caja_final: round(caja, 0) };
+  });
+}
+
+export function financeBrief(profile, presupuesto = 0) {
+  return {
+    economia_por_producto: productEconomics(profile),
+    punto_de_equilibrio: breakEven(profile),
+    recuperacion_inversion_brownie: presupuesto ? paybackUnits(profile, "brownie", presupuesto) : null,
+    proyeccion_caja_4_semanas: cashFlowProjection(profile, presupuesto ? { 1: presupuesto } : {}),
+  };
+}
