@@ -27,7 +27,7 @@ export default function Missions({ missions, onExport }) {
                     </span>
                   </div>
                   <div className="mrSide">
-                    <span className="team">{m.team.map((t) => <AgentIcon key={t.agente_id} id={t.agente_id} size={26} />)}</span>
+                    <span className="team">{!m.team.length && <AgentIcon id="contratista" size={26} working={st.k === "active"} />}{m.team.map((t) => <AgentIcon key={t.agente_id} id={t.agente_id} size={26} working={m.phase === "running" && m.estados[t.agente_id] === "Activo"} />)}</span>
                     <ProgressBar value={progress(m)} k={st.k} />
                   </div>
                 </a>

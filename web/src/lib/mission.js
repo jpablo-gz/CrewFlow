@@ -20,7 +20,7 @@ export async function detectMode() {
     if (j.modo === "demo") {
       return demoMode("server");
     }
-    return { transport: "server", modo: j.modo, modelo: j.modelo };
+    return { transport: "server", modo: j.modo, modelo: j.modelo, archivos: j.archivos === true };
   } catch {
     return { transport: "server", modo: "pending", modelo: null,
       message: "No se pudo conectar con el servidor de CrewFlow. Comprueba que esté iniciado y recarga la página." };

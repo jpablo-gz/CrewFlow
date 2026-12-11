@@ -5,6 +5,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 try { process.loadEnvFile(); } catch(error) {if(error.code !== 'ENOENT') throw error;}
 
 export const MODEL = process.env.CREWFLOW_MODEL || "claude-opus-5-5";
+// Para tareas cortas, como revisar a un compañero. Debe admitir effort y salida estructurada.
+export const FAST_MODEL = process.env.CREWFLOW_FAST_MODEL || "claude-haiku-5-5";
 
 let client;
 const getClient = () => (client ??= new Anthropic({apiKey:process.env.ANTHROPIC_API_KEY}));
@@ -16,13 +18,13 @@ export class RefusalError extends Error {}
  * - Clave del proveedor configurada exclusivamente en el servidor.
  * - `webSearch`: añade la herramienta de búsqueda web del servidor.
  */
-export async function structuredCall({ system, user, schema, effort = "medium", webSearch = false, signal }) {
+export async function structuredCall({ system, user, schema, effort = "medium", webSearch = false, model = MODEL, signal }) {
   const tools = webSearch ? [{ type: "web_search_20260318", name: "web_search", max_uses: 3 }] : undefined;
   const messages = [{ role: "user", content: user }];
 
   for (let turn = 0; turn < 4; turn++) {
     const response = await getClient().messages.parse({
-      model: MODEL,
+      model,
       max_tokens: 16000,
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       messages,

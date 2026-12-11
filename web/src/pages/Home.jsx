@@ -1,11 +1,16 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, Square } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowRight, ClipboardList, Paperclip, Square, Store } from "lucide-react";
 import Background from "../components/Background.jsx";
+import CrewStage from "../components/CrewStage.jsx";
+import FileDialog, { FileInput, NO_FILES } from "../components/FileReading.jsx";
 import { AgentIcon, ProgressBar, StatusPill } from "../components/ui.jsx";
+import { statusKey } from "../lib/agents.js";
 import { href } from "../lib/router.js";
 import { MISSION_STATUS, progress, timeAgo } from "../lib/store.js";
 
 export default function Home({
+  profile,
+  onProfile,
   running,
   recent,
   ready,
@@ -14,6 +19,9 @@ export default function Home({
   mode,
 }) {
   const [text, setText] = useState("");
+  const [picked, setPicked] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [typing, setTyping] = useState(false);
   const inputRef = useRef(null);
   const homeRef = useRef(null);
   const introRef = useRef(null);
@@ -84,6 +92,13 @@ export default function Home({
     input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
     measureRef.current?.();
   }, [text, mode?.modo]);
+  // Las mascotas voltean cuando empiezas a escribir; descansan mientras sigues.
+  useEffect(() => {
+    if (!text) return;
+    setTyping(true);
+    const timer = setTimeout(() => setTyping(false), 1200);
+    return () => clearTimeout(timer);
+  }, [text]);
   const blocked = !!running;
   const canSend = ready && !blocked && text.trim().length > 0;
 
@@ -100,22 +115,44 @@ export default function Home({
         <Background />
       </div>
       <div className="homeIntro" ref={introRef}>
-        <img
-          className="contractorPortrait"
-          src={`${import.meta.env.BASE_URL}crewflow-mascot.webp`}
-          width="72"
-          height="72"
-          alt="Contratista de CrewFlow"
-        />
+        <div className="introCrew">
+          {["investigador_mercado", "contratista", "creador_contenido"].map(id =>
+            id === "contratista" ? <AgentIcon key={id} id={id} size={72} working={!!running} introduce={typing} hover /> :
+              <a key={id} href={href(`/equipo/${id}`)}><AgentIcon id={id} size={49} working={running?.estados[id] === "Activo"} introduce={typing} hover /></a>
+          )}
+        </div>
         <h1>
           ¿Qué necesita tu negocio <span>hoy</span>?
         </h1>
+        {["sucursal", "linea", "ambas"].includes(profile?.modalidad) && (
+          <div className="homeSales">
+            {profile.modalidad !== "linea" && <a className="btn ghost sm" href={href("/ventas/pos")}><Store size={16} /> Abrir punto de venta</a>}
+            {profile.modalidad !== "sucursal" && <a className="btn ghost sm" href={href("/ventas/pedidos")}><ClipboardList size={16} /> Ver pedidos</a>}
+          </div>
+        )}
       </div>
       <div className="homeComposer" ref={composerRef}>
         <form className="missionForm" onSubmit={submit}>
           <label htmlFor="need" className="srOnly">
             Describe el problema a resolver sobre tu negocio
           </label>
+          {mode?.archivos ? (
+            <label className="attachButton" title="Adjuntar archivos">
+              <FileInput onFiles={setPicked} aria-label="Adjuntar archivos" />
+              <Paperclip size={20} aria-hidden="true" />
+            </label>
+          ) : (
+            <button
+              type="button"
+              className="attachButton"
+              aria-label="Adjuntar archivos"
+              title="Adjuntar archivos"
+              disabled={!mode}
+              onClick={() => setNotice(NO_FILES)}
+            >
+              <Paperclip size={20} aria-hidden="true" />
+            </button>
+          )}
           <textarea
             id="need"
             ref={inputRef}
@@ -144,6 +181,11 @@ export default function Home({
             enviar
           </button>
         </form>
+        {notice && (
+          <p className="homeSetup" role="status">
+            {notice}. <a href={href("/negocio")}>Llenar los datos a mano</a>
+          </p>
+        )}
         {mode?.modo === "pending" && (
           <p className="homeSetup" role="status">{mode.message}</p>
         )}
@@ -160,12 +202,14 @@ export default function Home({
               {running.need}
             </a>
             <ProgressBar value={progress(running)} />
+            <CrewStage
+              variant="row"
+              size={52}
+              label="Equipo de la misión en curso"
+              lead={{ state: "active", says: running.plan ? undefined : "Estoy eligiendo a tu equipo" }}
+              cast={running.team.map((t) => ({ id: t.agente_id, state: statusKey(running.estados[t.agente_id]) }))}
+            />
             <div className="amFoot">
-              <span className="team">
-                {running.team.map((t) => (
-                  <AgentIcon key={t.agente_id} id={t.agente_id} size={26} />
-                ))}
-              </span>
               <button
                 className="btn ghost sm"
                 onClick={() => onCancel(running.id)}
@@ -187,7 +231,9 @@ export default function Home({
             <a href={href("/misiones")}>Ver todas</a>
           </div>
           {!recent.length && (
-            <p className="muted">Tus misiones aparecerán aquí.</p>
+            <p className="muted recentEmpty">
+              <AgentIcon id="contratista" size={48} hover alt="" /> Tus misiones aparecerán aquí.
+            </p>
           )}
           <ul>
             {recent.map((m) => (
@@ -204,6 +250,9 @@ export default function Home({
           </ul>
         </div>
       </section>
+      {picked && (
+        <FileDialog files={picked} profile={profile} onSave={onProfile} onClose={() => setPicked(null)} />
+      )}
     </div>
   );
 }

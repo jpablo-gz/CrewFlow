@@ -1,6 +1,12 @@
-import { lazy, Suspense, useEffect, useReducer, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig } from "motion/react";
 import { download } from "./lib/export.js";
 import Shell from "./components/Shell.jsx";
+import { Celebration, CrewLoading } from "./components/CrewStage.jsx";
+import CrewRoom from "./components/CrewRoom.jsx";
+import { logActivity, nombreDe, startJunta } from "./lib/crew.js";
+import { withSales } from "./lib/sales.js";
+import { useGesturesEnabled } from "./lib/motionPreference.js";
 import Home from "./pages/Home.jsx";
 import Missions from "./pages/Missions.jsx";
 import MissionDetail from "./pages/MissionDetail.jsx";
@@ -11,6 +17,7 @@ import { navigate, useRoute } from "./lib/router.js";
 import {
   agentStatus,
   businessState,
+  consulted,
   loadState,
   pendingApprovals,
   reducer,
@@ -21,6 +28,26 @@ import { businessIdentity, hasBusinessBasics } from "../../src/business.mjs";
 import { CATALOG } from "./lib/agents.js";
 
 const Business = lazy(() => import("./pages/Business.jsx"));
+const Intake = lazy(() => import("./pages/Intake.jsx"));
+const Sales = lazy(() => import("./pages/Sales.jsx"));
+
+// Cuenta en la Sala del equipo lo que pasa en la misión.
+function logMission(type, d) {
+  const log = (agente_id, texto, tipo) => logActivity({ agente_id, texto, tipo });
+  if (type === "estado") {
+    if (d.estado === "Activo") log(d.agente_id, d.nota || "Empezó su parte de la misión.", "trabajando");
+    else if (d.estado === "Completado") log(d.agente_id, d.nota || "Terminó su parte de la misión.", "listo");
+    else if (d.estado === "Con error") log(d.agente_id, d.nota || "No pudo terminar su parte.", "error");
+    else if (d.estado === "Esperando información") log(d.agente_id, "", "listo");
+  } else if (type === "contratista" && d.fase !== "listo") log("contratista", d.mensaje, "trabajando");
+  // "nota": revisar o consultar no significa que el agente dejó de trabajar.
+  else if (type === "revision") log(d.de, `A ${nombreDe(d.para)}: ${d.texto}`, "nota");
+  else if (type === "documentos") log(d.agente_id, consulted(d.fuentes), "nota");
+  else if (type === "final") log("contratista", `Entregable listo: ${d.titulo}`, "listo");
+  else if (type === "done") log("contratista", "", "fin");
+  else if (type === "error") log("contratista", d.mensaje, "fin");
+  else if (type === "cancel") log("contratista", "La misión se canceló.", "fin");
+}
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, undefined, loadState);
@@ -29,7 +56,13 @@ export default function App() {
   const [mode, setMode] = useState(null);
   const request = useRef(null); // { id, controller } de la misión en curso
   const route = useRoute();
+  const moving = useGesturesEnabled();
+  const [party, setParty] = useState(false);
+  const endParty = useCallback(() => setParty(false), []);
 
+  useEffect(() => {
+    document.documentElement.dataset.motion = moving ? "on" : "off";
+  }, [moving]);
   useEffect(() => {
     let active = true;
     detectMode().then((result) => {
@@ -57,7 +90,9 @@ export default function App() {
     missions.find((m) => ["running", "preparing"].includes(m.phase)) || null;
 
   const emitFor = (id, controller) => (type, data) => {
-    if (!controller.signal.aborted) dispatch(["event", { id, type, data }]);
+    if (controller.signal.aborted) return;
+    dispatch(["event", { id, type, data }]);
+    logMission(type, data);
   };
   const start = (need, agentId, previous) => {
     if (request.current || !["claude", "demo"].includes(mode?.modo)) return;
@@ -67,7 +102,7 @@ export default function App() {
       need,
       modo: mode.modo,
       simulationVersion: mode.modo === "demo" ? 2 : null,
-      profile: structuredClone(profile || emptyBusiness()),
+      profile: withSales(profile || emptyBusiness()),
       agentId,
       revisionOf: previous?.id,
       answers: previous
@@ -116,6 +151,7 @@ export default function App() {
     request.current.controller.abort();
     request.current = null;
     dispatch(["event", { id, type: "cancel", data: {} }]);
+    logMission("cancel", {});
   };
 
   const updateProfile = (value) => {
@@ -127,6 +163,23 @@ export default function App() {
     )
       cancel(request.current.id);
     setProfile(next);
+    return next;
+  };
+  const ready = ["claude", "demo"].includes(mode?.modo);
+  // La demo sin servidor no tiene quién convoque la junta.
+  const meet = ready && mode.transport === "server"
+    ? ({ profile: current, ...junta }) => startJunta({ ...junta, profile: withSales(current) })
+    : undefined;
+  const saveFromFiles = (value, detalle) => {
+    const saved = updateProfile(value);
+    void meet?.({ tema: "archivo", detalle, profile: saved });
+  };
+
+  const finishIntake = (value) => {
+    const saved = updateProfile(value);
+    void meet?.({ tema: "bienvenida", profile: saved });
+    setParty(true);
+    navigate("/");
   };
 
   const approve = (id, key, value) => dispatch(["approve", { id, key, value }]);
@@ -144,9 +197,11 @@ export default function App() {
   const [section = "", a] = route;
   const home = (
     <Home
+      profile={profile}
+      onProfile={saveFromFiles}
       running={running}
       recent={missions.filter((m) => m !== running).slice(0, 3)}
-      ready={["claude", "demo"].includes(mode?.modo)}
+      ready={ready}
       mode={mode}
       onStart={start}
       onCancel={cancel}
@@ -179,18 +234,32 @@ export default function App() {
         key={a}
         id={a}
         state={activeState}
-        ready={["claude", "demo"].includes(mode?.modo) && !running}
+        ready={ready && !running}
         onRun={(need) => start(need, a)}
       />
     ) : (
       <Team state={activeState} />
     );
   else if (section === "negocio")
-    page = (
+    page = a === "nuevo" ? (
+      <Intake key="nuevo" mode={mode} replaces={profile?.nombre} onSave={finishIntake} />
+    ) : (
       <Business
         key={profile?.id || "new"}
         profile={profile}
+        mode={mode}
         onSave={updateProfile}
+        onFiles={saveFromFiles}
+      />
+    );
+  else if (section === "ventas")
+    page = (
+      <Sales
+        vista={a}
+        profile={profile}
+        onSaveProfile={updateProfile}
+        onAskTeam={ready && !running ? (need) => start(need) : undefined}
+        onMeet={meet}
       />
     );
   else if (section === "entregables")
@@ -205,10 +274,17 @@ export default function App() {
     );
   else page = home;
 
+  const worker = running && {
+    id: Object.keys(running.estados).find((id) => running.estados[id] === "Activo") || "contratista",
+  };
+
   return (
+    <MotionConfig reducedMotion={moving ? "never" : "always"}>
+    <AnimatePresence>{party && <Celebration key="party" onDone={endParty} />}</AnimatePresence>
     <Shell
+      worker={worker}
       section={
-        ["misiones", "equipo", "negocio", "entregables"].includes(section)
+        ["ventas", "misiones", "equipo", "negocio", "entregables"].includes(section)
           ? section
           : ""
       }
@@ -222,25 +298,20 @@ export default function App() {
         </p>
       )}
       <Suspense
-        fallback={
-          <p role="status" className="configNotice">
-            Abriendo el perfil…
-          </p>
-        }
+        fallback={<CrewLoading>Abriendo…</CrewLoading>}
       >
         {!hasBusinessBasics(profile) ? (
-          <Business
-            onboarding
-            profile={profile}
-            onSave={(value) => {
-              updateProfile(value);
-              navigate("/");
-            }}
-          />
+          <Intake key="inicio" profile={profile} mode={mode} onSave={finishIntake} />
         ) : (
           page
         )}
       </Suspense>
     </Shell>
+    <CrewRoom
+      profile={hasBusinessBasics(profile) ? profile : null}
+      ready={ready && !running}
+      onAskTeam={(need) => start(need)}
+    />
+    </MotionConfig>
   );
 }

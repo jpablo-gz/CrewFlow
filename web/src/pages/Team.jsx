@@ -16,13 +16,22 @@ import {
   STATUS_LABEL,
 } from "../lib/agents.js";
 import { href } from "../lib/router.js";
-import { agentTasks, timeAgo } from "../lib/store.js";
+import { useGesturePreference, setGesturePreference } from "../lib/motionPreference.js";
+import { agentStatus, agentTasks, timeAgo } from "../lib/store.js";
 
-export default function Team() {
+export default function Team({ state }) {
+  const preference = useGesturePreference();
   return (
     <Page>
       <PageHeader
         title="Equipo"
+        actions={<label className="gesturePreference">Gestos
+          <select value={preference} onChange={e => setGesturePreference(e.target.value)}>
+            <option value="system">Según el sistema</option>
+            <option value="on">Activados</option>
+            <option value="off">Desactivados</option>
+          </select>
+        </label>}
         sub="15 sub-agentes especializados en tareas específicas para ayudarte en tu negocio"
       />
       <div className="areaGroups">
@@ -34,19 +43,22 @@ export default function Team() {
           >
             <h2 className="areaTitle">{area}</h2>
             <div className="agentGrid">
-              {CATALOG.filter((a) => a.area === area).map((a) => (
-                <a
+              {CATALOG.filter((a) => a.area === area).map((a) => {
+                const status = agentStatus(a.id, state);
+                return <a
                   key={a.id}
                   className="agentCard card"
                   style={{ "--agent-color": COLORS[a.id] }}
                   href={href(`/equipo/${a.id}`)}
                 >
+                  <AgentIcon id={a.id} size={68} alt="" hover working={status.k === "active"} />
                   <span className="acMain">
                     <b>{a.nombre}</b>
                     <span>{a.proposito}</span>
                   </span>
-                </a>
-              ))}
+                  {status.k !== "idle" && <StatusPill k={status.k}>{status.label}</StatusPill>}
+                </a>;
+              })}
             </div>
           </section>
         ))}
@@ -63,6 +75,7 @@ export function AgentDetail({ id, state, ready, onRun }) {
       <Page>
         <Empty
           title="Este especialista no existe"
+          agent="investigador_mercado"
           action={
             <a className="btn primary" href={href("/equipo")}>
               Ver equipo
@@ -78,7 +91,7 @@ export function AgentDetail({ id, state, ready, onRun }) {
         back={{ to: "/equipo", label: "Equipo" }}
         title={
           <span className="titleWithIcon">
-            <AgentIcon id={id} size={48} />
+            <AgentIcon id={id} size={76} introduce replay hover working={agentStatus(id, state).k === "active"} />
             {a.nombre}
           </span>
         }
@@ -156,7 +169,7 @@ export function AgentDetail({ id, state, ready, onRun }) {
           <span className="muted">{tasks.length}</span>
         </div>
         {!tasks.length ? (
-          <Empty title="Sin tareas todavía">
+          <Empty title="Sin tareas todavía" agent={id}>
             Cuando el Contratista lo contrate para una misión, sus tareas
             aparecerán aquí.
           </Empty>

@@ -35,6 +35,11 @@ export const DeliverableSchema = z.object({
   }).describe("Pide otro especialista SOLO si tu resultado no puede usarse sin él. Si no, agente_id = 'ninguno'."),
 });
 
+export const RevisionSchema = z.object({
+  veredicto: z.enum(["aprueba", "pide_cambio"]),
+  texto: z.string().describe("Máximo 200 caracteres. Concreto y dirigido al compañero: qué está bien o qué debe corregir y con qué dato."),
+});
+
 export const IntegrationSchema = z.object({
   titulo: z.string(),
   resultado_principal: z.string().describe("Propuesta integrada breve en Markdown con conclusión, cifras decisivas y límites. Las acciones van en su campo para evitar repeticiones."),

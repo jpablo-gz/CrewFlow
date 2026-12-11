@@ -30,6 +30,9 @@ export const emptyMission = (id, need) => ({
   approvals: {},
 });
 
+// Conversación del equipo: solo eventos reales, en orden de llegada.
+const talk = (s, entry) => [...(s.charla || []), entry];
+
 // Eventos del Contratista sobre UNA misión (misma lógica que la versión anterior).
 function missionReducer(s, type, d) {
   switch (type) {
@@ -62,6 +65,11 @@ function missionReducer(s, type, d) {
         plan: d,
         team: d.equipo,
         contractor: "coordinando",
+        charla: talk(s, {
+          tipo: "plan",
+          de: "contratista",
+          texto: `Contraté a ${d.equipo.map((m) => SHORT[m.agente_id]).join(", ")}.`,
+        }),
         messages: [
           ...s.messages,
           msg("contratista", d.interpretacion),
@@ -72,7 +80,34 @@ function missionReducer(s, type, d) {
         ],
       };
     case "estado":
-      return { ...s, estados: { ...s.estados, [d.agente_id]: d.estado } };
+      return {
+        ...s,
+        estados: { ...s.estados, [d.agente_id]: d.estado },
+        notas: { ...s.notas, [d.agente_id]: d.nota },
+      };
+    case "revision":
+      return {
+        ...s,
+        charla: talk(s, {
+          tipo: "revision",
+          de: d.de,
+          para: d.para,
+          veredicto: d.veredicto,
+          texto: d.texto,
+        }),
+      };
+    case "documentos": {
+      const previas = s.documentos?.[d.agente_id] || [];
+      const nuevas = (d.fuentes || []).filter(
+        (f) => !previas.some((p) => p.archivo === f.archivo && p.lugar === f.lugar),
+      );
+      if (!nuevas.length) return s;
+      return {
+        ...s,
+        documentos: { ...s.documentos, [d.agente_id]: [...previas, ...nuevas] },
+        charla: talk(s, { tipo: "documentos", de: d.agente_id, texto: consulted(nuevas) }),
+      };
+    }
     case "refuerzo":
       return {
         ...s,
@@ -86,6 +121,12 @@ function missionReducer(s, type, d) {
             motivo: d.motivo,
           },
         ],
+        charla: talk(s, {
+          tipo: "refuerzo",
+          de: d.solicitado_por,
+          para: d.agente_id,
+          texto: d.motivo,
+        }),
         messages: [
           ...s.messages,
           msg(
@@ -98,6 +139,15 @@ function missionReducer(s, type, d) {
       return {
         ...s,
         entregables: { ...s.entregables, [d.agente_id]: d },
+        charla: talk(s, {
+          tipo: d.error
+            ? "error"
+            : (s.charla || []).some((c) => c.para === d.agente_id && c.veredicto === "pide_cambio")
+              ? "correccion"
+              : "entrega",
+          de: d.agente_id,
+          texto: d.resumen,
+        }),
         messages: [
           ...s.messages,
           msg("system", `${SHORT[d.agente_id]} entregó su trabajo`, {
@@ -110,6 +160,7 @@ function missionReducer(s, type, d) {
         ...s,
         final: d,
         finishedAt: Date.now(),
+        charla: talk(s, { tipo: "cierre", de: "contratista", texto: d.titulo }),
         messages: [
           ...s.messages,
           msg("contratista", d.titulo, { action: "resultado" }),
@@ -259,6 +310,63 @@ export function progress(m) {
     Object.values(m.estados).filter((e) => e === "Completado").length +
     (m.final ? 1 : 0);
   return m.plan ? Math.min(1, done / total) : 0.04;
+}
+
+// Nivel de cada agente en el diagrama: uno más que sus dependencias.
+export function teamLevels(team) {
+  const level = {};
+  const get = (id, seen = new Set()) => {
+    if (level[id] != null) return level[id];
+    if (seen.has(id)) return 1;
+    seen.add(id);
+    const deps = (team.find((x) => x.agente_id === id)?.depende_de || []).filter(
+      (d) => team.some((t) => t.agente_id === d),
+    );
+    return (level[id] = deps.length
+      ? 1 + Math.max(...deps.map((d) => get(d, seen)))
+      : 1);
+  };
+  team.forEach((m) => get(m.agente_id));
+  return level;
+}
+
+// "Consultó ventas.xlsx, hoja Ventas"
+export const consulted = (fuentes) =>
+  fuentes?.length
+    ? `Consultó ${fuentes.map((f) => [f.archivo, f.lugar].filter(Boolean).join(", ")).join("; ")}`
+    : "";
+
+// Revisiones vigentes: la última palabra de cada revisor, hasta que diga otra cosa.
+// Si el revisor sigue con su propia tarea, su comentario cede el globo pronto.
+export function currentReviews(m) {
+  if (m.contractor === "listo") return [];
+  const last = new Map();
+  (m.charla || []).forEach((entry, i) => last.set(entry.de, { ...entry, i }));
+  return [...last.values()].filter(
+    (entry) =>
+      entry.tipo === "revision" &&
+      (m.estados[entry.de] !== "Activo" || entry.i >= m.charla.length - 2),
+  );
+}
+
+// Globo de un agente en el diagrama: { text, tone } o null.
+export function agentBubble(m, id) {
+  const estado = m.estados[id];
+  const nota = m.notas?.[id];
+  if (estado === "Con error")
+    return { text: m.entregables[id]?.resumen || nota || "No pude terminar mi tarea.", tone: "err" };
+  const review = currentReviews(m).find((r) => r.de === id);
+  if (review)
+    return {
+      text: `A ${SHORT[review.para] || "Contratista"}: ${review.texto}`,
+      tone: review.veredicto === "pide_cambio" ? "warn" : "ok",
+    };
+  if (estado === "Activo" && nota?.startsWith("Corrigiendo"))
+    return { text: nota, tone: "warn" };
+  const docs = consulted(m.documentos?.[id]);
+  if (docs && estado && estado !== "En pausa") return { text: docs, tone: "" };
+  const task = m.team.find((t) => t.agente_id === id)?.mision;
+  return estado === "Activo" && task ? { text: nota || task, tone: "" } : null;
 }
 
 // Estado global de un agente en el catálogo, a partir de todas las misiones.

@@ -7,8 +7,11 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { runMission } from "./src/contractor.mjs";
 import { publicCatalog, AREAS, byId } from "./src/catalog.mjs";
-import { structuredCall, Anthropic, MODEL } from "./src/llm.mjs";
+import { structuredCall, Anthropic, MODEL, FAST_MODEL } from "./src/llm.mjs";
 import { demoCall } from "./src/demo.mjs";
+import { readFile, fileType, FileError, MAX_BYTES } from "./src/files.mjs";
+import { juntaHandler } from "./src/junta.mjs";
+import { listFiles, saveFile, deleteFile, isFull, search } from "./src/library.mjs";
 
 try {
   process.loadEnvFile();
@@ -41,6 +44,7 @@ const catalogResponse = JSON.stringify({
   agentes: publicCatalog(),
   modo: mode,
   modelo: CONFIGURED ? MODEL : null,
+  archivos: CONFIGURED,
 });
 
 function friendlyError(err) {
@@ -53,15 +57,82 @@ function friendlyError(err) {
   return err?.message || String(err);
 }
 
-async function readBody(req) {
+async function readBody(req, limit = 250000) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > 250000) return null;
+    if (size > limit) return null;
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
+}
+
+function fileName(req) {
+  try {
+    const name = decodeURIComponent(req.headers["x-file-name"] ?? "")
+      .normalize("NFC")
+      .replace(/^.*[\\/]/s, "")
+      .replace(/\p{Cc}/gu, "")
+      .trim();
+    if (name && name.length <= 200) return name;
+  } catch {}
+  throw new FileError(400, "El nombre del archivo no es válido.");
+}
+
+function checkRoom(businessId, nombre) {
+  if (isFull(businessId, nombre))
+    throw new FileError(409, "Ya hay 10 archivos en este negocio. Elimina uno para subir otro.");
+}
+
+async function uploadFile(req, res, businessId) {
+  if (!CONFIGURED)
+    throw new FileError(503, "La lectura de archivos necesita IA real. Define ANTHROPIC_API_KEY en el servidor y reinicia CrewFlow.");
+  const nombre = fileName(req);
+  fileType(nombre);
+  checkRoom(businessId, nombre);
+  const controller = new AbortController();
+  res.once("close", () => controller.abort());
+  const buffer = await readBody(req, MAX_BYTES);
+  if (!buffer) throw new FileError(413, "El archivo pesa más de 10 MB.");
+  const { tipo, detectado, hallazgos, fragmentos } = await readFile({
+    nombre,
+    buffer,
+    signal: controller.signal,
+  });
+  controller.signal.throwIfAborted();
+  // Otra subida simultánea pudo ocupar el último lugar mientras se leía este archivo.
+  checkRoom(businessId, nombre);
+  const file = saveFile(businessId, { nombre, tipo, tamano: buffer.length, fragmentos });
+  return { file, detectado, hallazgos };
+}
+
+async function handleFiles(req, res, url) {
+  const id = url.pathname.slice("/api/files/".length);
+  const businessId = url.searchParams.get("businessId") ?? "";
+  const json = (value) => {
+    res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify(value));
+  };
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(businessId))
+      throw new FileError(400, "El identificador del negocio no es válido.");
+    if (req.method === "POST" && !id) return json(await uploadFile(req, res, businessId));
+    if (req.method === "GET" && !id) return json({ files: listFiles(businessId) });
+    if (req.method === "DELETE" && id && deleteFile(businessId, id)) {
+      res.writeHead(204);
+      return res.end();
+    }
+    throw new FileError(404, "No encontrado");
+  } catch (err) {
+    if (res.destroyed) return;
+    const provider = err instanceof Anthropic.APIError;
+    if (!provider && !(err instanceof FileError)) throw err;
+    if (provider) console.error(err);
+    req.resume();
+    res.writeHead(provider ? 502 : err.status, { "content-type": "text/plain; charset=utf-8" });
+    res.end(provider ? friendlyError(err) : err.message);
+  }
 }
 
 async function handleRequest(req, res) {
@@ -112,13 +183,23 @@ async function handleRequest(req, res) {
     return res.end(catalogResponse);
   }
 
-  if (req.method === "POST" && url.pathname === "/api/mission") {
+  if (url.pathname === "/api/files" || url.pathname.startsWith("/api/files/"))
+    return handleFiles(req, res, url);
+
+  if (req.method === "POST" && ["/api/mission", "/api/junta"].includes(url.pathname)) {
     if (!CONFIGURED && !DEMO) {
       res.writeHead(503);
       return res.end(
         "Configuración pendiente. Define ANTHROPIC_API_KEY en el servidor y reinicia CrewFlow.",
       );
     }
+    if (url.pathname === "/api/junta")
+      return juntaHandler(req, res, {
+        body: await readBody(req),
+        llm: DEMO ? null : structuredCall,
+        buscar: CONFIGURED ? search : null,
+        friendlyError,
+      });
     const body = await readBody(req);
     if (body === null) {
       req.resume();
@@ -127,7 +208,7 @@ async function handleRequest(req, res) {
     }
     let input;
     try {
-      input = JSON.parse(body);
+      input = JSON.parse(body.toString("utf8"));
     } catch {
       res.writeHead(400);
       return res.end("Solicitud JSON inválida.");
@@ -192,6 +273,9 @@ async function handleRequest(req, res) {
         llm: DEMO ? demoCall : structuredCall,
         emit,
         signal: controller.signal,
+        // La demo no lee documentos: decir que los consultó sería falso.
+        buscar: CONFIGURED && profile.id ? (text) => search(profile.id, text) : undefined,
+        modeloRevision: CONFIGURED ? FAST_MODEL : undefined,
       });
     } catch (err) {
       if (!controller.signal.aborted) {

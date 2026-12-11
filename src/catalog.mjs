@@ -5,6 +5,7 @@ import { paybackUnits, productEconomics, cashFlowProjection, breakEven } from ".
 import { demandForecast, metricsSnapshot } from "./analytics.mjs";
 
 const basico = (p) => ({ nombre: p.nombre, oferta:p.oferta, tipo: p.tipo, etapa: p.etapa, ubicacion: p.ubicacion, moneda: p.moneda, recursos:p.recursos, restricciones:p.restricciones });
+const ventas = (p) => (p.ventas_recientes ? { ventas_recientes: p.ventas_recientes } : {});
 
 export const AREAS = ["Investigación", "Análisis", "Planeación", "Estrategia", "Producto", "Finanzas", "Ventas", "Marketing", "Clientes", "Operaciones"];
 
@@ -56,7 +57,7 @@ export const catalog = [
     herramientas: ["Calculadora financiera determinista de CrewFlow"],
     formato_resultado: "Tabla de márgenes, límites para ofertas y conclusión clara. Cifras tomadas solo de los cálculos entregados.",
     limites: ["No recalcula a mano: usa las cifras calculadas", "No es asesoría contable o fiscal certificada"],
-    contexto: (p, m) => ({ ...basico(p), calculos: { economia_por_producto: productEconomics(p), punto_de_equilibrio: breakEven(p), recuperacion_inversion: m.presupuesto == null ? [] : p.productos.map((product) => paybackUnits(p, product.id, m.presupuesto)) } }),
+    contexto: (p, m) => ({ ...basico(p), ...ventas(p), calculos: { economia_por_producto: productEconomics(p), punto_de_equilibrio: breakEven(p), recuperacion_inversion: m.presupuesto == null ? [] : p.productos.map((product) => paybackUnits(p, product.id, m.presupuesto)) } }),
   },
   {
     id: "planificador_presupuesto",
@@ -104,7 +105,7 @@ export const catalog = [
     herramientas: ["Inventario y capacidad del perfil"],
     formato_resultado: "Capacidad vs. demanda, insumos a reponer (cantidad y fecha) y riesgos operativos.",
     limites: ["No hace pedidos a proveedores", "Señala cuando la demanda supera la capacidad"],
-    contexto: (p) => ({ ...basico(p), operaciones: p.operaciones, ventas_semana: p.productos.map(({ nombre, ventas_semana }) => ({ nombre, ventas_semana })) }),
+    contexto: (p) => ({ ...basico(p), ...ventas(p), operaciones: p.operaciones, ventas_semana: p.productos.map(({ nombre, ventas_semana }) => ({ nombre, ventas_semana })) }),
   },
   {
     id: "prediccion_demanda",
@@ -116,7 +117,7 @@ export const catalog = [
     herramientas: ["Pronóstico determinista de CrewFlow (historial semanal)", "Temporada y campañas de la misión"],
     formato_resultado: "Pronóstico con horizonte explícito, rango por semana, supuestos y nivel de confianza; insumos necesarios.",
     limites: ["Siempre indica horizonte, supuestos y confianza", "Usa las cifras del pronóstico entregado; los ajustes por temporada o campaña van como supuestos", "No es una garantía de ventas"],
-    contexto: (p, m) => ({ ...basico(p), pronostico: demandForecast(p), historial_semanal: p.historial_semanal, temporada: p.temporada, capacidad_semanal: p.operaciones.capacidad_semanal, inventario: p.operaciones.inventario, presupuesto_mision: m.presupuesto ?? null }),
+    contexto: (p, m) => ({ ...basico(p), ...ventas(p), pronostico: demandForecast(p), historial_semanal: p.historial_semanal, temporada: p.temporada, capacidad_semanal: p.operaciones.capacidad_semanal, inventario: p.operaciones.inventario, presupuesto_mision: m.presupuesto ?? null }),
   },
   {
     id: "ventas_conversion",
@@ -128,7 +129,7 @@ export const catalog = [
     herramientas: ["Recorrido de venta y canales del perfil"],
     formato_resultado: "Recorrido por etapas con el punto de fuga principal, 3 mejoras concretas (con textos listos) y la métrica para cada una.",
     limites: ["No contacta clientes ni envía mensajes", "No cambia precios: las ofertas dependen de Finanzas y Estrategia"],
-    contexto: (p) => ({ ...basico(p), recorrido: p.ventas.recorrido, canales_actuales: p.clientes.canales_actuales, ticket_promedio: p.clientes.ticket_promedio, horario: p.operaciones.horario }),
+    contexto: (p) => ({ ...basico(p), ...ventas(p), recorrido: p.ventas.recorrido, canales_actuales: p.clientes.canales_actuales, ticket_promedio: p.clientes.ticket_promedio, horario: p.operaciones.horario }),
   },
   {
     id: "fidelizacion",
@@ -188,7 +189,7 @@ export const catalog = [
     herramientas: ["Indicadores deterministas de CrewFlow (historial semanal y punto de equilibrio)"],
     formato_resultado: "Tabla de indicadores con cambio contra el promedio, 2–3 cambios relevantes y la pregunta a investigar de cada uno.",
     limites: ["Usa solo las cifras calculadas", "Distingue correlación de causa: lo que no se puede probar queda como hipótesis"],
-    contexto: (p) => ({ ...basico(p), indicadores: metricsSnapshot(p), historial_semanal: p.historial_semanal, punto_de_equilibrio: breakEven(p) }),
+    contexto: (p) => ({ ...basico(p), ...ventas(p), indicadores: metricsSnapshot(p), historial_semanal: p.historial_semanal, punto_de_equilibrio: breakEven(p) }),
   },
 ];
 

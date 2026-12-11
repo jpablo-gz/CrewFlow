@@ -1,3 +1,4 @@
+import { AgentIcon } from "./ui.jsx";
 // Vistas de detalle reutilizables: se usan en el panel del diagrama y en las páginas de Entregables.
 import { useState } from "react";
 import DataVisuals from "./DataVisuals.jsx";
@@ -6,7 +7,6 @@ import { X, ChevronDown, Check, RotateCcw, ExternalLink } from "lucide-react";
 import {
   byId,
   COLORS,
-  ICONS,
   SHORT,
   statusKey,
   STATUS_LABEL,
@@ -187,14 +187,13 @@ export function ContractorBody({ state, flat }) {
       <h4>Contratados</h4>
       <div className="pills">
         {state.team.map((m) => {
-          const I = ICONS[m.agente_id];
           return (
             <span
               key={m.agente_id}
               style={{ "--c": COLORS[m.agente_id] }}
               className={`pillA ${statusKey(state.estados[m.agente_id])}`}
             >
-              <I size={13} /> {SHORT[m.agente_id]}
+              <AgentIcon id={m.agente_id} size={24} working={state.estados[m.agente_id] === "Activo"} alt="" /> {SHORT[m.agente_id]}
             </span>
           );
         })}
@@ -204,10 +203,9 @@ export function ContractorBody({ state, flat }) {
         {p.no_contratados
           .filter((n) => !state.team.some((m) => m.agente_id === n.agente_id))
           .map((n) => {
-            const I = ICONS[n.agente_id];
             return (
               <div key={n.agente_id}>
-                <I size={13} />
+                <AgentIcon id={n.agente_id} size={24} alt="" />
                 <b>{SHORT[n.agente_id]}</b>
                 <span>{n.motivo}</span>
               </div>

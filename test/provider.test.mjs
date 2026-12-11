@@ -64,6 +64,8 @@ test(
         ? { interpretacion: "Preparar comunicación", preguntas: [] }
         : props.equipo
           ? plan
+          : props.veredicto
+            ? { veredicto: "aprueba", texto: "Las cifras coinciden." }
           : props.resumen
             ? deliverable
             : integrated;
@@ -91,7 +93,7 @@ test(
         ...process.env,
         PORT: String(port),
         ANTHROPIC_API_KEY: "test-only-key",
-        CREWFLOW_DEMO: "0",
+        CREWFLOW_FAST_MODEL: "modelo-rapido",
         CREWFLOW_DEMO: "0",
         ANTHROPIC_BASE_URL: `http://127.0.0.1:${providerPort}`,
       },
@@ -136,7 +138,15 @@ test(
       assert.equal(execution.status, 200, stream);
       assert.equal((stream.match(/event: entregable\n/g) || []).length, 2);
       assert.match(stream, /event: final/);
-      assert.equal(requests.length, 4);
+      // Plan, dos especialistas, dos revisiones entre compañeros e integración.
+      assert.equal(requests.length, 6);
+      assert.equal((stream.match(/event: revision\n/g) || []).length, 2);
+      assert.deepEqual(
+        requests
+          .filter((r) => r.output_config.format.schema.properties.veredicto)
+          .map((r) => r.model),
+        ["modelo-rapido", "modelo-rapido"],
+      );
       assert.equal(
         requests.filter((r) => r.output_config.format.schema.properties.resumen)
           .length,

@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { AgentIcon } from "./ui.jsx";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -12,40 +13,52 @@ import "@xyflow/react/dist/base.css";
 import { Check } from "lucide-react";
 import {
   COLORS,
-  ICONS,
+  portraitUrl,
   SHORT,
   statusKey,
   STATUS_LABEL,
 } from "../lib/agents.js";
+import { useGesturesEnabled } from "../lib/motionPreference.js";
+import { agentBubble, currentReviews, teamLevels } from "../lib/store.js";
 
-const COL = 240;
-const ROW = 112;
-const NODE_H = 64;
+const NODE_W = 136;
+const NODE_H = 140;
+const COL = NODE_W + 54;
+const ROW = NODE_H + 56; // el hueco es para los globos
+// En celular el equipo baja por la pantalla, hasta tres por fila.
+const V_COL = NODE_W + 10;
+const V_ROW = NODE_H + 40;
+const PER_ROW = 3;
+
+const narrow = window.matchMedia("(max-width: 720px)");
+const useVertical = () =>
+  useSyncExternalStore(
+    (listener) => {
+      narrow.addEventListener("change", listener);
+      return () => narrow.removeEventListener("change", listener);
+    },
+    () => narrow.matches,
+  );
 
 // ---------- Nodos ----------
 const AgentNode = memo(({ data }) => {
-  const Icon = ICONS[data.id];
   const k = data.status;
   return (
     <div
       className={`node ${k} ${data.kind || ""} ${data.selected ? "sel" : ""}`}
       style={{ "--c": COLORS[data.id], "--node-delay": `${data.delay || 0}s` }}
     >
-      <Handle type="target" position={Position.Left} />
+      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} />
+      {data.bubble && (
+        <span key={data.bubble.text} className={`nodeBubble ${data.bubble.tone}`}>
+          <span>{data.bubble.text}</span>
+        </span>
+      )}
       <span className="ring">
         <span className="iconWrap">
-          {data.id === "contratista" ? (
-            <img
-              src={`${import.meta.env.BASE_URL}crewflow-mascot.webp`}
-              className="contractorNodeImage"
-              width="28"
-              height="28"
-              alt=""
-            />
-          ) : (
-            <Icon size={18} strokeWidth={1.8} />
-          )}
+          <AgentIcon id={data.id} size={72} working={k === "active"} introduce={data.kind === "extra"} alt="" />
         </span>
+        {(k === "error" || k === "interrupted") && <span className="badge err">!</span>}
         {k === "done" && (
           <span className="badge">
             <Check size={10} strokeWidth={3} />
@@ -60,12 +73,37 @@ const AgentNode = memo(({ data }) => {
         </em>
       </span>
       {k === "active" && <span className="shimmer" />}
-      <Handle type="source" position={Position.Right} />
+      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} />
     </div>
   );
 });
 
 // ---------- Aristas ----------
+// Lleva el trabajo (o el comentario) de un agente al siguiente, una sola vez.
+function Courier({ from, path, onDone }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    line.setAttribute("d", path);
+    const total = line.getTotalLength();
+    const frames = Array.from({ length: 17 }, (_, i) => {
+      const p = line.getPointAtLength((total * i) / 16);
+      return { transform: `translate(${p.x}px, ${p.y}px)`, opacity: i === 0 || i === 16 ? 0 : 1 };
+    });
+    const trip = ref.current.animate(frames, { duration: 1000, easing: "ease-in-out" });
+    trip.onfinish = onDone;
+    return () => trip.cancel();
+    // Un viaje por montaje: no se reinicia si el diagrama se reacomoda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <g ref={ref} opacity="0" className="courier" aria-hidden="true">
+      <circle r="17" />
+      <image href={from === "contratista" ? `${import.meta.env.BASE_URL}crewflow-mascot.webp` : portraitUrl(from)} x="-14" y="-14" width="28" height="28" />
+    </g>
+  );
+}
+
 function FlowEdge({
   id,
   sourceX,
@@ -76,7 +114,7 @@ function FlowEdge({
   targetPosition,
   data,
 }) {
-  const [path] = getBezierPath({
+  const [path] = data?.arc ? [data.arc] : getBezierPath({
     sourceX,
     sourceY,
     targetX,
@@ -86,9 +124,20 @@ function FlowEdge({
     curvature: 0.35,
   });
   const k = data?.state || "idle";
+  const moving = useGesturesEnabled();
+  const delivered = !!data?.delivered;
+  // Una entrega previa a abrir la pantalla no viaja; una revisión sí, al aparecer.
+  const before = useRef(delivered && !data.review);
+  const [trip, setTrip] = useState(false);
+  useEffect(() => {
+    if (delivered && !before.current) setTrip(true);
+    before.current = delivered;
+  }, [delivered]);
+  const endTrip = useCallback(() => setTrip(false), []);
   return (
     <>
       <BaseEdge id={id} path={path} className={`edge ${k}`} />
+      {trip && moving && <Courier from={data.from} path={path} onDone={endTrip} />}
       {k === "flowing" && (
         <circle r="3" className="pulse">
           <animateMotion dur="1.6s" repeatCount="indefinite" path={path} />
@@ -102,21 +151,10 @@ const nodeTypes = { agent: AgentNode };
 const edgeTypes = { flow: FlowEdge };
 
 // ---------- Layout por niveles de dependencia ----------
-function layout(team, estados, contractor, final, hasPlan, selected) {
-  const level = {};
-  const get = (id, seen = new Set()) => {
-    if (level[id] != null) return level[id];
-    if (seen.has(id)) return 1;
-    seen.add(id);
-    const m = team.find((x) => x.agente_id === id);
-    const deps = (m?.depende_de || []).filter((d) =>
-      team.some((t) => t.agente_id === d),
-    );
-    return (level[id] = deps.length
-      ? 1 + Math.max(...deps.map((d) => get(d, seen)))
-      : 1);
-  };
-  team.forEach((m) => get(m.agente_id));
+function layout(mission, hasPlan, selected, vertical) {
+  const { team, estados, contractor, final, entregables } = mission;
+  const delivered = (id) => !!entregables[id] && !entregables[id].error;
+  const level = teamLevels(team);
   const maxL = Math.max(1, ...Object.values(level));
   const cols = {};
   team.forEach((m) => (cols[level[m.agente_id]] ??= []).push(m.agente_id));
@@ -142,44 +180,56 @@ function layout(team, estados, contractor, final, hasPlan, selected) {
     {
       id: "contratista",
       type: "agent",
-      position: { x: 0, y: -NODE_H / 2 },
+      position: { x: 0, y: 0 },
       data: {
         id: "contratista",
         title: "Contratista",
         sub: hubSub,
         status: hubStatus,
         kind: "hub",
+        bubble: agentBubble(mission, "contratista"),
         selected: selected === "contratista",
       },
     },
   ];
   const edges = [];
 
-  // Posición vertical: nivel 1 centrado; niveles siguientes en el promedio de sus
+  // Posición: nivel 1 centrado; niveles siguientes en el promedio de sus
   // dependencias (evita que las líneas crucen nodos), separando choques.
-  const yOf = { contratista: 0 };
+  const pos = { contratista: { x: 0, y: 0 } };
+  const along = vertical ? "x" : "y";
   const levels = Object.keys(cols)
     .map(Number)
     .sort((a, b) => a - b);
+  let row = 1;
   for (const l of levels) {
     const ids = cols[l];
     const want = ids
       .map((id, i) => {
         const deps = (
           team.find((m) => m.agente_id === id)?.depende_de || []
-        ).filter((d) => yOf[d] != null);
+        ).filter((d) => pos[d]);
         return {
           id,
           y:
             l === 1 || !deps.length
               ? (i - (ids.length - 1) / 2) * ROW
-              : deps.reduce((a, d) => a + yOf[d], 0) / deps.length,
+              : deps.reduce((a, d) => a + pos[d][along], 0) / deps.length,
         };
       })
       .sort((a, b) => a.y - b.y);
-    for (let i = 1; i < want.length; i++)
-      want[i].y = Math.max(want[i].y, want[i - 1].y + ROW);
-    want.forEach((w) => (yOf[w.id] = w.y));
+    if (vertical) {
+      for (let i = 0; i < want.length; i += PER_ROW, row++) {
+        const group = want.slice(i, i + PER_ROW);
+        group.forEach((w, j) => {
+          pos[w.id] = { x: (j - (group.length - 1) / 2) * V_COL, y: row * V_ROW };
+        });
+      }
+    } else {
+      for (let i = 1; i < want.length; i++)
+        want[i].y = Math.max(want[i].y, want[i - 1].y + ROW);
+      want.forEach((w) => (pos[w.id] = { x: l * COL, y: w.y }));
+    }
     want.forEach((w, i) => {
       const id = w.id;
       const k = statusKey(estados[id]);
@@ -187,7 +237,7 @@ function layout(team, estados, contractor, final, hasPlan, selected) {
       nodes.push({
         id,
         type: "agent",
-        position: { x: l * COL, y: yOf[id] - NODE_H / 2 },
+        position: pos[id],
         data: {
           id,
           title: SHORT[id],
@@ -197,6 +247,7 @@ function layout(team, estados, contractor, final, hasPlan, selected) {
           status: k,
           kind: member?.refuerzo ? "extra" : "",
           delay: 0.08 * i,
+          bubble: agentBubble(mission, id),
           selected: selected === id,
         },
       });
@@ -217,6 +268,8 @@ function layout(team, estados, contractor, final, hasPlan, selected) {
         target: m.agente_id,
         type: "flow",
         data: {
+          from: src,
+          delivered: delivered(src),
           state:
             k === "active"
               ? "flowing"
@@ -234,12 +287,12 @@ function layout(team, estados, contractor, final, hasPlan, selected) {
     );
     const rk = final ? "done" : contractor === "integrando" ? "active" : "idle";
     const ry = leaves.length
-      ? leaves.reduce((a, m) => a + yOf[m.agente_id], 0) / leaves.length
+      ? leaves.reduce((a, m) => a + pos[m.agente_id].y, 0) / leaves.length
       : 0;
     nodes.push({
       id: "resultado",
       type: "agent",
-      position: { x: (maxL + 1) * COL, y: ry - NODE_H / 2 },
+      position: vertical ? { x: 0, y: row * V_ROW } : { x: (maxL + 1) * COL, y: ry },
       data: {
         id: "resultado",
         title: "Propuesta",
@@ -263,6 +316,8 @@ function layout(team, estados, contractor, final, hasPlan, selected) {
         target: "resultado",
         type: "flow",
         data: {
+          from: m.agente_id,
+          delivered: delivered(m.agente_id),
           state:
             rk === "active"
               ? "flowing"
@@ -275,85 +330,81 @@ function layout(team, estados, contractor, final, hasPlan, selected) {
       });
     }
   }
+  for (const review of currentReviews(mission)) {
+    const a = pos[review.de], b = pos[review.para];
+    if (!a || !b) continue;
+    // Arco de centro a centro; los nodos tapan los extremos.
+    const arc = `M ${a.x} ${a.y} Q ${(a.x + b.x) / 2 + Math.abs(b.y - a.y) * 0.5} ${(a.y + b.y) / 2 + Math.abs(b.x - a.x) * 0.5} ${b.x} ${b.y}`;
+    edges.push({
+      id: `revision-${review.i}`,
+      source: review.de,
+      target: review.para,
+      type: "flow",
+      data: {
+        state: review.veredicto === "pide_cambio" ? "review change" : "review ok",
+        from: review.de,
+        review: true,
+        arc,
+        delivered: true,
+      },
+    });
+  }
   return {
-    nodes: nodes.map((node) => {
-      const width = node.id === "contratista" ? 180 : 196;
-      return {
-        ...node,
-        width,
-        height: NODE_H,
-        handles: [
-          {
-            type: "target",
-            position: Position.Left,
-            x: -2,
-            y: NODE_H / 2 - 2,
-            width: 4,
-            height: 4,
-          },
-          {
-            type: "source",
-            position: Position.Right,
-            x: width - 2,
-            y: NODE_H / 2 - 2,
-            width: 4,
-            height: 4,
-          },
-        ],
-      };
-    }),
+    nodes: nodes.map((node) => ({
+      ...node,
+      position: { x: node.position.x - NODE_W / 2, y: node.position.y - NODE_H / 2 },
+      data: { ...node.data, vertical },
+      width: NODE_W,
+      height: NODE_H,
+      handles: [
+        { type: "target", position: vertical ? Position.Top : Position.Left },
+        { type: "source", position: vertical ? Position.Bottom : Position.Right },
+      ].map((handle) => ({
+        ...handle,
+        x: vertical ? NODE_W / 2 - 2 : handle.type === "target" ? -2 : NODE_W - 2,
+        y: !vertical ? NODE_H / 2 - 2 : handle.type === "target" ? -2 : NODE_H - 2,
+        width: 4,
+        height: 4,
+      })),
+    })),
     edges,
   };
 }
 
 // Encuadre calculado a partir del layout conocido (no depende de mediciones del DOM).
-function viewportFor(nodes, w, h) {
-  // En móvil conserva etiquetas legibles y sigue la tarea activa.
-  if (w < 600) {
-    const focus = nodes.find((n) => n.id !== "contratista" && n.data.status === "active") ||
-      nodes.find((n) => n.id === "resultado" && n.data.status === "done") || nodes[0];
-    const zoom = 0.85;
-    return { x: w / 2 - (focus.position.x + focus.width / 2) * zoom,
-      y: h / 2 - (focus.position.y + NODE_H / 2) * zoom, zoom };
-  }
+function viewportFor(nodes, w, h, vertical) {
   const xs = nodes.map((n) => n.position.x),
     ys = nodes.map((n) => n.position.y);
   const minX = Math.min(...xs),
-    maxX = Math.max(...xs) + 200;
-  const minY = Math.min(...ys),
+    maxX = Math.max(...xs) + NODE_W;
+  // Deja lugar para los globos, que salen por arriba de cada nodo.
+  const minY = Math.min(...ys) - (vertical ? 0 : 48),
     maxY = Math.max(...ys) + NODE_H;
-  const pad = Math.min(64, w * 0.08, h * 0.08);
+  const pad = 18;
   const zoom = Math.max(
     0.32,
-    Math.min(1.1, (w - pad * 2) / (maxX - minX), (h - pad * 2) / (maxY - minY)),
+    Math.min(1.15, (w - pad * 2) / (maxX - minX), (h - pad * 2) / (maxY - minY)),
   );
-  const fits = (maxX - minX) * zoom <= w - pad * 2;
-  const x = fits ? w / 2 - ((minX + maxX) / 2) * zoom : pad - minX * zoom;
-  return { x, y: h / 2 - ((minY + maxY) / 2) * zoom, zoom };
+  return { x: w / 2 - ((minX + maxX) / 2) * zoom, y: h / 2 - ((minY + maxY) / 2) * zoom, zoom };
 }
 
 function Canvas({
-  team,
-  estados,
-  contractor,
-  final,
+  mission,
   hasPlan,
   selected,
   onSelect,
   onHover,
-  drawerOpen,
 }) {
+  const vertical = useVertical();
   const { nodes, edges } = useMemo(
-    () => layout(team, estados, contractor, final, hasPlan, selected),
-    [team, estados, contractor, final, hasPlan, selected],
+    () => layout(mission, hasPlan, selected, vertical),
+    [mission, hasPlan, selected, vertical],
   );
   const rf = useReactFlow();
   const box = useRef();
   const fitted = useRef(false);
   const latestNodes = useRef(nodes);
   latestNodes.current = nodes;
-  const activeId = nodes.find((n) => n.id !== "contratista" && n.data.status === "active")?.id ||
-    (final ? "resultado" : "contratista");
   const shape = nodes
     .map((n) => `${n.id}@${n.position.x},${n.position.y}`)
     .join();
@@ -361,20 +412,17 @@ function Canvas({
     const el = box.current;
     if (!el?.clientWidth || !el.clientHeight) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    void rf.setViewport(viewportFor(latestNodes.current, el.clientWidth, el.clientHeight), {
+    void rf.setViewport(viewportFor(latestNodes.current, el.clientWidth, el.clientHeight, vertical), {
       duration: fitted.current && !reduce ? 800 : 0,
       ease: (t) => 1 - Math.pow(1 - t, 3),
       interpolate: "smooth",
     });
     fitted.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shape, rf]);
+  }, [shape, rf, vertical]);
   useEffect(() => {
     fit();
   }, [fit]);
-  useEffect(() => {
-    if (box.current?.clientWidth < 600 && !selected) fit();
-  }, [activeId, fit, selected]);
   // Reencuadra al terminar el cambio de tamaño sin animar otra vez el diagrama.
   useEffect(() => {
     const el = box.current;
@@ -394,7 +442,7 @@ function Canvas({
   return (
     <div
       ref={box}
-      className={`flow ${drawerOpen ? "narrow" : ""}`}
+      className="flow"
       onFocusCapture={(event) => {
         const node = event.target.closest("[data-id]");
         if (node) onHover?.(node.dataset.id);
@@ -402,6 +450,7 @@ function Canvas({
       onBlurCapture={() => onHover?.(null)}
     >
       <ReactFlow
+        key={vertical ? "v" : "h"}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -414,6 +463,12 @@ function Canvas({
         onNodeMouseEnter={(_, n) => onHover?.(n.id)}
         onNodeMouseLeave={() => onHover?.(null)}
         onPaneClick={() => onSelect(null)}
+        // El diagrama siempre cabe completo: la rueda y el dedo mueven la página.
+        zoomOnScroll={false}
+        zoomOnPinch={false}
+        zoomOnDoubleClick={false}
+        panOnDrag={false}
+        preventScrolling={false}
         proOptions={{ hideAttribution: true }}
         minZoom={0.32}
         maxZoom={1.6}

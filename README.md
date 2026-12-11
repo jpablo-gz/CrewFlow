@@ -20,6 +20,8 @@ Variables del servidor en `.env` o el entorno del proceso
 |---|---|
 | `ANTHROPIC_API_KEY` | Clave del proveedor para invocaciones reales |
 | `CREWFLOW_MODEL` | Modelo compatible con salida estructurada, por defecto `claude-opus-5-5` |
+| `CREWFLOW_FAST_MODEL` | Modelo rápido para juntas y revisiones entre agentes, por defecto `claude-haiku-5-5` |
+| `CREWFLOW_DB` | Ruta del índice de archivos, por defecto `data/crewflow.db` |
 | `PORT` | Puerto local, por defecto `3000` |
 | `CREWFLOW_DEMO` | Sin clave, demo automático. `1` fuerza demo; `0` lo deshabilita |
 
@@ -35,7 +37,7 @@ La integración usa `messages.parse` y `output_config.format`, según la [docume
 
 ## Flujo de trabajo
 
-1. Configura nombre, sector y etapa. Una idea pide oferta, público y objetivo de validación. Los datos de operación se habilitan según etapa y sector.
+1. Suelta fotos, Excel (.xlsx), CSV, PDF, Word (.docx) o texto, o llena los datos a mano. El equipo lee los archivos, completa los datos esenciales e indica de qué archivo salió cada uno. Nada se guarda en el perfil hasta que lo confirmas. La lectura requiere IA real.
 2. Ingresa una petición en Principal. El Contratista selecciona los especialistas y comienza la ejecución automáticamente. Los datos faltantes se declaran como límites del resultado.
 3. Sigue el proceso en el diagrama. Al pasar el cursor, enfocar o tocar un agente, aparece su tarea y un resumen de su resultado. Las dependencias determinan qué trabajos pueden ejecutarse en paralelo.
 4. Al terminar el proceso, el título Entregable final y su bloque aparecen juntos con una transición suave. El bloque tiene el mismo ancho y alto mínimo que el diagrama y muestra solo el contenido, sin resumen duplicado ni paneles auxiliares. Los resúmenes de especialistas se consultan desde los nodos del diagrama.
@@ -45,7 +47,20 @@ Cada negocio tiene un identificador. Las vistas también comprueban el nombre y 
 
 Los cálculos de costos, caja, inventario y tendencias son deterministas. Los gráficos usan la copia del perfil guardada al comenzar la misión. Cada gráfico muestra sus unidades y fuente. Los pronósticos necesitan al menos tres semanas de ventas y explican su método, rango orientativo y confianza. Los cambios de inventario los aplica el usuario en Negocio.
 
+## Agentes
+
+- **Archivos y búsqueda:** los números pasan al perfil y los cálculos los hace el código. El texto queda en un índice de búsqueda que cada especialista consulta durante la misión y cita con el nombre del archivo.
+- **Revisión cruzada:** con IA real, otro miembro del equipo revisa cada entregable y puede pedir una corrección.
+- **Sala del equipo:** varios agentes opinan en paralelo, se responden y cierran con acciones que puedes encargar. Hay juntas al terminar el diagnóstico, al subir archivos, en el corte del día y ante avisos urgentes. Una junta de cinco agentes hace 11 llamadas a la IA. Las automáticas se pueden apagar y tienen un tope de cinco por día.
+
+## Ventas
+
+El diagnóstico pregunta cómo vendes: en sucursal activa el punto de venta, en línea activa los pedidos y también puedes usar ambos. El punto de venta registra el método de pago, no procesa cobros. Las ventas bajan existencias y alimentan a los especialistas con un resumen sin datos personales de los clientes. El pronóstico usa solo semanas completas.
+
 ## Persistencia y límites actuales
+
+Los archivos se envían a Anthropic para leerlos. El servidor conserva su texto en `data/crewflow.db`, excluido de Git, sin guardar los originales; puedes borrarlos desde Negocio. Las ventas y pedidos se guardan en el navegador y no se incluyen en la copia JSON. Se admiten 10 archivos de hasta 10 MB por negocio.
+
 
 Los datos pertenecen al navegador y al origen donde usas CrewFlow. Al recargar, una ejecución interrumpida conserva sus entregables y puede reintentarse desde el diagrama. Las misiones completadas se conservan en el navegador y cada una mantiene la copia del perfil utilizada.
 
@@ -60,8 +75,8 @@ La validación con una clave real debe realizarse en el servidor del usuario. La
 ## Comprobar
 
 ```bash
-npm test
+node --test test/*.test.mjs
 npm run build
 ```
 
-El catálogo está en `src/catalog.mjs`, el flujo en `src/contractor.mjs`, el contrato del negocio en `src/business.mjs`, los cálculos en `src/finance.mjs` y `src/analytics.mjs`, y la interfaz en `web/src`. La marca y el avatar del Contratista usan una copia WebP optimizada de `web/public/crewflow-mascot.png`. El original se conserva.
+El catálogo está en `src/catalog.mjs`, el flujo en `src/contractor.mjs`, el contrato del negocio en `src/business.mjs`, los cálculos en `src/finance.mjs` y `src/analytics.mjs`, la lectura de archivos en `src/files.mjs`, el índice en `src/library.mjs`, las juntas en `src/junta.mjs` y la interfaz en `web/src`. La marca y el avatar del Contratista usan una copia WebP optimizada de `web/public/crewflow-mascot.png`. El original se conserva.

@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Page, PageHeader } from "../components/ui.jsx";
+import BusinessFiles from "../components/BusinessFiles.jsx";
+import SellMode from "../components/SellMode.jsx";
+import { href } from "../lib/router.js";
 import { businessQuestions } from "../../../src/business.mjs";
 import { emptyBusiness } from "../lib/profile.js";
 import { inventoryMovement } from "../../../src/finance.mjs";
 
 const lines = (value) => value.split("\n");
 const numeric = (value) => (value === "" ? null : Number(value));
-function Field({ label, value, onChange, type = "text", required = false }) {
+export function Field({ label, value, onChange, type = "text", required = false }) {
   return (
     <label className="formField">
       <span>{label}</span>
@@ -23,7 +26,7 @@ function Field({ label, value, onChange, type = "text", required = false }) {
     </label>
   );
 }
-function SelectField({ label, value, options, onChange, required = false }) {
+export function SelectField({ label, value, options, onChange, required = false }) {
   const [custom, setCustom] = useState(
     Boolean(value) && !options.includes(value),
   );
@@ -60,7 +63,7 @@ function SelectField({ label, value, options, onChange, required = false }) {
     </div>
   );
 }
-const PROFILE_OPTIONS = {
+export const PROFILE_OPTIONS = {
   tipo: [
     "Comercio",
     "Servicios profesionales",
@@ -94,7 +97,7 @@ const PROFILE_OPTIONS = {
   ],
 };
 
-function Notes({ label, value, onChange }) {
+export function Notes({ label, value, onChange }) {
   return (
     <label className="formField">
       <span>{label}</span>
@@ -106,7 +109,7 @@ function Notes({ label, value, onChange }) {
     </label>
   );
 }
-export default function Business({ profile, onSave, onboarding = false }) {
+export default function Business({ profile, mode, onSave, onFiles }) {
   const [form, setForm] = useState(() => {
     const value = structuredClone(profile || emptyBusiness());
     return {
@@ -115,6 +118,7 @@ export default function Business({ profile, onSave, onboarding = false }) {
     };
   });
   const [feedback, setFeedback] = useState("");
+  const [version, setVersion] = useState(0);
   const questions = businessQuestions(form);
   const set = (key, value) => setForm((p) => ({ ...p, [key]: value }));
   const nested = (key, field, value) =>
@@ -183,24 +187,15 @@ export default function Business({ profile, onSave, onboarding = false }) {
   return (
     <Page>
       <PageHeader
-        title={onboarding ? "Conozcamos tu negocio" : "Tu negocio"}
+        title="Tu negocio"
         sub="Empieza con nombre, sector y etapa. El resto se adapta a tu negocio."
         actions={
-          !onboarding && (
-            <button
-              className="btn ghost"
-              type="button"
-              onClick={() => {
-                setForm(emptyBusiness());
-                setFeedback("");
-              }}
-            >
-              Nuevo negocio
-            </button>
-          )
+          <a className="btn ghost" href={href("/negocio/nuevo")}>
+            Nuevo negocio
+          </a>
         }
       />
-      <form className="businessForm" onSubmit={save}>
+      <form className="businessForm" onSubmit={save} key={version}>
         <section className="card">
           <h2>Lo esencial</h2>
           <div className="formGrid">
@@ -229,6 +224,10 @@ export default function Business({ profile, onSave, onboarding = false }) {
               ),
             )}
           </div>
+          <SellMode
+            value={form.modalidad}
+            onChange={(value) => set("modalidad", value)}
+          />
           {questions.ready && (
             <>
               <Notes
@@ -570,7 +569,7 @@ export default function Business({ profile, onSave, onboarding = false }) {
         <p role="status">{feedback}</p>
         <div className="formActions">
           <button className="btn primary" type="submit">
-            {onboarding ? "Guardar y continuar" : "Guardar perfil"}
+            Guardar perfil
           </button>
         </div>
         <p className="muted">
@@ -578,6 +577,17 @@ export default function Business({ profile, onSave, onboarding = false }) {
           desde Misiones.
         </p>
       </form>
+      <BusinessFiles
+        mode={mode}
+        profile={questions.ready ? form : profile}
+        onSave={(next, hallazgos) => {
+          onFiles(next, hallazgos);
+          setForm(next);
+          // Los selectores recuerdan su opción; se reinician con los datos nuevos.
+          setVersion((v) => v + 1);
+          setFeedback("Perfil guardado con los datos de tus archivos.");
+        }}
+      />
     </Page>
   );
 }

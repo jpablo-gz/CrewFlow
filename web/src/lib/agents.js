@@ -1,6 +1,10 @@
 import { Telescope, Users, Gift, Calculator, Wallet, Megaphone, PenLine, Package, Compass, Sparkles, TrendingUp, Funnel, HeartHandshake, FlaskConical, Truck, Workflow, ChartColumn } from "lucide-react";
 import { publicCatalog } from "../../../src/catalog.mjs";
 
+export function portraitUrl(id) {
+  return `${import.meta.env.BASE_URL}agentes/${id}.webp`;
+}
+
 export const CATALOG = publicCatalog();
 export const byId = Object.fromEntries(CATALOG.map((a) => [a.id, a]));
 

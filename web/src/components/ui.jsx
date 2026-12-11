@@ -1,33 +1,34 @@
+import GesturePortrait from "./GesturePortrait.jsx";
 import { Check } from "lucide-react";
-import { COLORS, ICONS, SHORT } from "../lib/agents.js";
+import { byId, COLORS, ICONS, SHORT } from "../lib/agents.js";
 import { href } from "../lib/router.js";
 
 export function AgentTag({ id, small, full, name }) {
-  const Icon = ICONS[id];
   return (
     <span
       className={`agentTag ${small ? "sm" : ""}`}
       style={{ "--c": COLORS[id] }}
     >
-      <span className="ai">
-        <Icon size={small ? 12 : 15} strokeWidth={2} />
-      </span>
+      <AgentIcon id={id} size={small ? 24 : 32} alt="" />
       {name ?? (full ? full : SHORT[id])}
     </span>
   );
 }
 
-export function AgentIcon({ id, size = 40 }) {
-  if (id === "contratista")
-    return (
-      <img
-        className="contractorAvatar"
-        src={`${import.meta.env.BASE_URL}crewflow-mascot.webp`}
-        width={size}
-        height={size}
-        alt="Contratista"
-      />
-    );
+export const contributorsOf = (mission) =>
+  mission.team.filter(({ agente_id }) => byId[agente_id] && mission.entregables[agente_id] && !mission.entregables[agente_id].error);
+
+export function ContributorPortraits({ mission }) {
+  const contributors = contributorsOf(mission);
+  return contributors.length > 0 && (
+    <span className="team contributorPortraits" aria-label="Especialistas participantes">
+      {contributors.map(({ agente_id }) => <AgentIcon key={agente_id} id={agente_id} size={32} />)}
+    </span>
+  );
+}
+
+export function AgentIcon({ id, size = 40, ...props }) {
+  if (id === "contratista" || byId[id]) return <GesturePortrait id={id} size={size} {...props} />;
   const Icon = ICONS[id];
   return (
     <span
@@ -70,9 +71,10 @@ export function PageHeader({ title, sub, back, actions }) {
   );
 }
 
-export function Empty({ title, children, action }) {
+export function Empty({ title, children, action, agent = "contratista" }) {
   return (
     <div className="empty">
+      <AgentIcon id={agent} size={96} introduce alt="" />
       <h3>{title}</h3>
       {children && <p>{children}</p>}
       {action}
