@@ -12,10 +12,24 @@ export const businessProfile = {
     ticket_promedio: 95,
     clientes_dia: 120,
     canales_actuales: ["Instagram (2,300 seguidores)", "WhatsApp Business (lista de 410 contactos)", "Mostrador"],
+    recurrencia: {
+      ventas_de_clientes_frecuentes_pct: 45,
+      nota: "Estimación del personal: clientes que vienen 2 o más veces por semana",
+      programa_lealtad: "Ninguno",
+      clientes_que_no_vuelven: "Sin registro; no se pide contacto en caja",
+    },
     comentarios_frecuentes: [
       "El brownie es muy bueno pero no siempre hay",
       "Faltan opciones para llevar en la tarde",
       "Wifi lento",
+    ],
+  },
+  ventas: {
+    recorrido: [
+      { paso: "Descubre", canal: "Instagram o pasa por la calle" },
+      { paso: "Pregunta", canal: "Mensaje directo de Instagram o WhatsApp", dato: "unas 35 consultas por semana; respuesta en ~3 horas" },
+      { paso: "Pide", canal: "WhatsApp para llevar o mostrador", dato: "unos 15 pedidos por WhatsApp por semana" },
+      { paso: "Paga", canal: "Efectivo o tarjeta en mostrador", dato: "no hay pago anticipado ni pedidos en línea" },
     ],
   },
   productos: [
@@ -45,5 +59,31 @@ export const businessProfile = {
       { rol: "Repostera (dueña)", turnos: "Mañanas, horneado hasta 11:00" },
     ],
   },
+  // Ventas totales por semana (MXN) y brownies vendidos; la última fila es la semana más reciente.
+  historial_semanal: [
+    { semana: "S-8", ventas: 46800, brownies: 58, dias_brownie_agotado: 1 },
+    { semana: "S-7", ventas: 47900, brownies: 61, dias_brownie_agotado: 2 },
+    { semana: "S-6", ventas: 48600, brownies: 64, dias_brownie_agotado: 2 },
+    { semana: "S-5", ventas: 49300, brownies: 66, dias_brownie_agotado: 3 },
+    { semana: "S-4", ventas: 48100, brownies: 63, dias_brownie_agotado: 2 },
+    { semana: "S-3", ventas: 50200, brownies: 69, dias_brownie_agotado: 3 },
+    { semana: "S-2", ventas: 51000, brownies: 72, dias_brownie_agotado: 3 },
+    { semana: "S-1", ventas: 50480, brownies: 70, dias_brownie_agotado: 3 },
+  ],
+  temporada: "Diciembre: más pedidos para llevar y para compartir; en la segunda quincena baja la afluencia de oficinistas.",
+  proveedores: [
+    { insumo: "Chocolate semiamargo", proveedor: "Distribuidora Cacao Centro", precio: "$240/kg", entrega: "2 días", minimo: "2 kg" },
+    { insumo: "Chocolate semiamargo", proveedor: "Mayorista Repostería Roma", precio: "$215/kg", entrega: "4 días", minimo: "5 kg" },
+    { insumo: "Mantequilla", proveedor: "Lácteos del Valle", precio: "$180/kg", entrega: "1 día", minimo: "2 kg" },
+    { insumo: "Café en grano", proveedor: "Tostador local", precio: "$420/kg", entrega: "Semanal (martes)", minimo: "6 kg" },
+    { insumo: "Vasos para llevar", proveedor: "Empaques MX", precio: "$1.10/pza", entrega: "3 días", minimo: "1,000 pzas" },
+  ],
+  procesos: [
+    { proceso: "Horneado", detalle: "La dueña hornea de 7:00 a 11:00, en lotes de 24 brownies" },
+    { proceso: "Reposición de vitrina", detalle: "Sin horario fijo; el brownie se agota después de las 16:00 unos 3 días por semana" },
+    { proceso: "Atención en hora pico", detalle: "8:00–10:00 y 13:30–15:00; espera promedio de 6 minutos con un solo barista en caja" },
+    { proceso: "Pedidos a proveedores", detalle: "Por WhatsApp cuando alguien nota un faltante; no hay inventario mínimo" },
+    { proceso: "Cierre de caja", detalle: "Manual en libreta, unos 25 minutos al día" },
+  ],
   competidores_conocidos: ["Cafetería de cadena a 2 cuadras", "Panadería artesanal en la misma calle"],
 };

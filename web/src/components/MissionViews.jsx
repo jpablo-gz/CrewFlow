@@ -1,6 +1,7 @@
 // Vistas de detalle reutilizables: se usan en el panel del diagrama y en las páginas de Entregables.
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import DataVisuals from "./DataVisuals.jsx";
 import Md from "./Md.jsx";
 import { X, ChevronDown, Check, RotateCcw, ExternalLink } from "lucide-react";
 import { byId, COLORS, ICONS, SHORT, statusKey, STATUS_LABEL } from "../lib/agents.js";
@@ -51,12 +52,13 @@ export function Approvals({ items, approvals, onApprove, prefix }) {
               <motion.span initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="verdict">
                 {v === "ok" ? <><Check size={14} /> Aprobado</> : <><RotateCcw size={13} /> Cambios</>}
               </motion.span>
-            ) : (
+              ) : (
               <span className="btns">
                 <button className="yes" onClick={() => onApprove(key, "ok")} aria-label={`Aprobar: ${d}`}><Check size={15} /></button>
                 <button className="no" onClick={() => onApprove(key, "change")} aria-label={`Marcar para cambios: ${d}`}><RotateCcw size={14} /></button>
               </span>
             )}
+            {v && <button className="btn ghost sm" onClick={() => onApprove(key,null)}>Reabrir decisión</button>}
           </motion.div>
         );
       })}
@@ -87,6 +89,7 @@ export function AgentBody({ id, state, flat }) {
         <>
           <div className="summary">{d.resumen}</div>
           <Md>{d.entregable}</Md>
+          {!d.error && <DataVisuals profile={state.profile} id={id} />}
           <div className="folds">
             <Fold flat={flat} title="Supuestos" items={d.supuestos} />
             <Fold flat={flat} title="Datos usados" items={d.datos_usados} />
@@ -130,6 +133,8 @@ export function ResultBody({ state, approvals, onApprove, flat }) {
   return (
     <>
       <Md className="md lead">{f.resultado_principal}</Md>
+      {state.team.filter((t) => !state.entregables[t.agente_id]?.error).map((t) => <DataVisuals key={t.agente_id} profile={state.profile} id={t.agente_id} />)}
+      {f.acciones.length > 1 && <DataVisuals actions={f.acciones} />}
       <h4>Siguientes pasos</h4>
       <ol className="steps">
         {[...f.acciones].sort((a, b) => a.prioridad - b.prioridad).map((a, i) => (

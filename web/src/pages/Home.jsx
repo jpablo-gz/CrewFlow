@@ -7,13 +7,15 @@ import { href } from "../lib/router.js";
 import { MISSION_STATUS, progress, timeAgo } from "../lib/store.js";
 
 const EXAMPLES = [
-  { label: "Vender más brownies", text: "Quiero aumentar las ventas de brownies esta semana. Tengo $500 para invertir y no quiero bajar el precio." },
-  { label: "Campaña con materiales listos", text: "Quiero aumentar las ventas de brownies esta semana con $500, sin bajar el precio, y necesito materiales listos para usar." },
+  { label: "Aumentar ventas", text: "Quiero aumentar las ventas de mi negocio. Ayúdame a definir una prueba para esta semana." },
+  { label: "Campaña con materiales listos", text: "Necesito una campaña para mis productos o servicios, con publicaciones listas para revisar." },
   { label: "¿Mis precios cubren costos?", text: "Necesito saber si mis precios cubren mis costos." },
+  { label: "Pronóstico y compras", text: "¿Cuánto voy a vender las próximas semanas y qué insumos necesito comprar?" },
+  { label: "Que mis clientes regresen", text: "Quiero que mis clientes regresen más seguido y recuperar a los que dejaron de venir." },
   { label: "Competencia y oportunidades", text: "¿Qué está haciendo la competencia cerca de mí y qué oportunidad tengo en las tardes?" },
 ];
 
-export default function Home({ running, recent, ready, onStart, onCancel }) {
+export default function Home({ running, recent, ready, onStart, onCancel, mode }) {
   const [text, setText] = useState("");
   const ref = useRef();
   const blocked = !!running;
@@ -31,7 +33,10 @@ export default function Home({ running, recent, ready, onStart, onCancel }) {
       <section className="homeHero">
         <Background />
         <motion.div className="homeInner" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease }}>
+          <img className="contractorPortrait" src={`${import.meta.env.BASE_URL}crewflow-mascot.png`} width="72" height="72" alt="Contratista de CrewFlow" />
           <span className="kicker">Contratista</span>
+          {mode?.modo === 'pending' && <div className="configNotice" role="status"><b>Configuración de IA pendiente</b><p>Configura ANTHROPIC_API_KEY en el archivo .env del servidor y reinicia CrewFlow. El administrador del servidor puede consultar README.md.</p></div>}
+          {mode?.modo === 'demo' && <p className="configNotice">Modo demo opcional. Las respuestas usan ejemplos ficticios de Café Brújula.</p>}
           <h1>¿Qué necesita tu negocio <em>hoy</em>?</h1>
           <p className="lede">Describe el reto. El Contratista arma el equipo, coordina el trabajo y te entrega un plan para revisar.</p>
 
@@ -43,7 +48,7 @@ export default function Home({ running, recent, ready, onStart, onCancel }) {
               rows={4}
               maxLength={2000}
               value={text}
-              placeholder="Ej.: Quiero vender más en las tardes sin bajar mis precios. Tengo $500 para invertir."
+              placeholder="Describe el trabajo que necesitas, el resultado esperado y los límites que conoces."
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); }

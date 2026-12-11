@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { AgentIcon, Empty, Page, PageHeader, StatusPill } from "../components/ui.jsx";
 import { AREAS } from "../../../src/catalog.mjs";
@@ -11,9 +12,10 @@ export default function Team({ state }) {
   const summary = [count("active") && `${count("active")} trabajando`, count("approval") && `${count("approval")} esperando aprobación`, count("paused") && `${count("paused")} en pausa`].filter(Boolean).join(" · ");
   return (
     <Page>
-      <PageHeader title="Equipo" sub={summary || "8 especialistas, organizados por área. El Contratista activa solo a quienes hacen falta."} />
+      <PageHeader title="Equipo" sub={summary || `${CATALOG.length} especialistas, organizados por área. El Contratista activa solo a quienes hacen falta.`} />
+      <div className="areaGroups">
       {AREAS.map((area) => (
-        <section key={area} className="areaGroup">
+        <section key={area} className="areaGroup" style={{ "--n": CATALOG.filter((a) => a.area === area).length }}>
           <h2 className="areaTitle">{area}</h2>
           <div className="agentGrid">
             {CATALOG.filter((a) => a.area === area).map((a) => {
@@ -32,11 +34,13 @@ export default function Team({ state }) {
           </div>
         </section>
       ))}
+      </div>
     </Page>
   );
 }
 
-export function AgentDetail({ id, state }) {
+export function AgentDetail({ id, state, ready, onRun }) {
+  const [task,setTask] = useState('');
   const a = byId[id];
   if (!a) return <Page><Empty title="Este especialista no existe" action={<a className="btn primary" href={href("/equipo")}>Ver equipo</a>} /></Page>;
   const s = agentStatus(id, state);
@@ -49,6 +53,7 @@ export function AgentDetail({ id, state }) {
         sub={<><span className="areaLabel">{a.area}</span><StatusPill k={s.k}>{s.label}</StatusPill>{s.mission && <a className="inlineLink" href={href(`/misiones/${s.mission}`)}>Ver misión →</a>}</>}
       />
       <p className="lead">{a.proposito}</p>
+      <form className="card" onSubmit={(e) => {e.preventDefault(); if(ready && task.trim()) onRun(task.trim());}}><h2>Trabajar con este especialista</h2><label className="formField">Tarea de prueba<textarea value={task} maxLength={2000} onChange={(e) => setTask(e.target.value)} placeholder="Describe un trabajo concreto para este agente" /></label><button className="btn primary" disabled={!ready || !task.trim()}>Preparar tarea individual</button>{!ready && <p className="muted">Configura la IA o espera a que termine la misión en curso.</p>}</form>
 
       <div className="infoGrid">
         <section className="card"><h2>Capacidades</h2><ul className="checks">{a.capacidades.map((c) => <li key={c}>{c}</li>)}</ul></section>

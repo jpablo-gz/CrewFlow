@@ -4,6 +4,8 @@ import { runMission } from "../src/contractor.mjs";
 import { demoCall } from "../src/demo.mjs";
 import { businessProfile } from "../src/profile.mjs";
 import { productEconomics, paybackUnits } from "../src/finance.mjs";
+import { demandForecast, metricsSnapshot } from "../src/analytics.mjs";
+import { catalog, AREAS } from "../src/catalog.mjs";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { PlanSchema, DeliverableSchema, IntegrationSchema } from "../src/schemas.mjs";
 import { startMission } from "../web/src/lib/mission.js";
@@ -117,4 +119,39 @@ test("refuerzo: el creador se activa solo cuando el resultado lo pide", async ()
   const { events, out } = await run("Quiero aumentar las ventas de brownies con $500 y necesito materiales listos para usar.");
   assert.ok(events.some(([t, d]) => t === "refuerzo" && d.agente_id === "creador_contenido"));
   assert.equal(out.estados.creador_contenido, "Completado");
+});
+
+test("catálogo: 15 especialistas, cada uno con área válida y su porción del perfil", () => {
+  assert.equal(catalog.length, 15);
+  for (const a of catalog) {
+    assert.ok(AREAS.includes(a.area), a.id);
+    assert.equal(typeof a.contexto(businessProfile, { presupuesto: 500 }), "object");
+  }
+});
+
+test("pronóstico y métricas: horizonte, rango, supuestos y confianza deterministas", () => {
+  const f = demandForecast(businessProfile, { horizonte: 4 });
+  assert.equal(f.semanas.length, 4);
+  assert.ok(["baja", "media"].includes(f.confianza)); // con 8 semanas nunca es "alta"
+  assert.ok(f.supuestos.length >= 2);
+  for (const w of f.semanas) assert.ok(w.ventas_rango[0] <= w.ventas_esperadas && w.ventas_esperadas <= w.ventas_rango[1]);
+  const m = metricsSnapshot(businessProfile);
+  assert.equal(m.indicadores.find((i) => /agotado/.test(i.nombre)).direccion, "empeora");
+});
+
+test("la demo contrata al especialista adecuado para cada petición nueva", async () => {
+  const cases = {
+    "¿Cuánto voy a vender las próximas semanas?": "prediccion_demanda",
+    "Quiero que mis clientes regresen más seguido": "fidelizacion",
+    "Muchos preguntan pero pocos compran; quiero mejorar la conversión": "ventas_conversion",
+    "Quiero probar un producto nuevo para llevar": "desarrollo_producto",
+    "¿A qué proveedor le compro el chocolate?": "proveedores_compras",
+    "Quiero revisar el proceso de la vitrina": "procesos_calidad",
+    "¿Qué cambió en mis indicadores?": "metricas_negocio",
+  };
+  for (const [need, id] of Object.entries(cases)) {
+    const { out } = await run(need);
+    assert.deepEqual(out.equipo.map((m) => m.agente_id), [id], need);
+    assert.ok(out.final.titulo.length > 0);
+  }
 });

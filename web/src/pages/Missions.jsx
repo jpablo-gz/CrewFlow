@@ -3,11 +3,11 @@ import { AgentIcon, Empty, Page, PageHeader, ProgressBar, StatusPill } from "../
 import { href } from "../lib/router.js";
 import { MISSION_STATUS, pendingApprovals, progress, timeAgo } from "../lib/store.js";
 
-export default function Missions({ missions }) {
+export default function Missions({ missions, onExport }) {
   const newBtn = <a className="btn primary" href={href("/")}><Plus size={16} /> Nueva misión</a>;
   return (
     <Page>
-      <PageHeader title="Misiones" sub="Todo lo que le has encargado al Contratista." actions={missions.length ? newBtn : null} />
+      <PageHeader title="Misiones" sub="Todo lo que le has encargado al Contratista." actions={<>{onExport && <button className="btn ghost" onClick={onExport}>Exportar copia de datos</button>}{newBtn}</>} />
       {!missions.length ? (
         <Empty title="Aún no hay misiones" action={newBtn}>Describe un reto de tu negocio en Principal y aparecerá aquí.</Empty>
       ) : (

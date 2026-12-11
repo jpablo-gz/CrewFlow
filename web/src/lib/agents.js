@@ -1,4 +1,4 @@
-import { Telescope, Users, Gift, Calculator, Wallet, Megaphone, PenLine, Package, Compass, Sparkles } from "lucide-react";
+import { Telescope, Users, Gift, Calculator, Wallet, Megaphone, PenLine, Package, Compass, Sparkles, TrendingUp, Funnel, HeartHandshake, FlaskConical, Truck, Workflow, ChartColumn } from "lucide-react";
 import { publicCatalog } from "../../../src/catalog.mjs";
 
 export const CATALOG = publicCatalog();
@@ -13,6 +13,13 @@ export const ICONS = {
   planificador_campanas: Megaphone,
   creador_contenido: PenLine,
   planificador_operaciones: Package,
+  prediccion_demanda: TrendingUp,
+  ventas_conversion: Funnel,
+  fidelizacion: HeartHandshake,
+  desarrollo_producto: FlaskConical,
+  proveedores_compras: Truck,
+  procesos_calidad: Workflow,
+  metricas_negocio: ChartColumn,
   contratista: Compass,
   resultado: Sparkles,
 };
@@ -27,6 +34,13 @@ export const COLORS = {
   planificador_campanas: "#C74643",
   creador_contenido: "#9B3977",
   planificador_operaciones: "#526276",
+  prediccion_demanda: "#7B3FA8",
+  ventas_conversion: "#8A6508",
+  fidelizacion: "#B0365F",
+  desarrollo_producto: "#5B7A12",
+  proveedores_compras: "#85583A",
+  procesos_calidad: "#5E5A8F",
+  metricas_negocio: "#0D7490",
   contratista: "#2864DC",
   resultado: "#1D2939",
 };
@@ -41,10 +55,17 @@ export const SHORT = {
   planificador_campanas: "Campañas",
   creador_contenido: "Contenido",
   planificador_operaciones: "Operaciones",
+  prediccion_demanda: "Demanda",
+  ventas_conversion: "Conversión",
+  fidelizacion: "Fidelización",
+  desarrollo_producto: "Producto",
+  proveedores_compras: "Compras",
+  procesos_calidad: "Procesos",
+  metricas_negocio: "Métricas",
 };
 
 // Estado del backend → clave visual.
 export const statusKey = (estado) =>
-  ({ Activo: "active", "Esperando información": "waiting", Completado: "done", "En pausa": "paused", "Con error": "error", Interrumpido: "interrupted" })[estado] || "idle";
+  ({ Activo: "active", "Esperando información": "waiting", Completado: "done", "En pausa": "paused", "Con error": "error", Interrumpido: "interrupted", "Esperando aprobación": "approval" })[estado] || "idle";
 
-export const STATUS_LABEL = { active: "Trabajando", waiting: "En espera", done: "Listo", paused: "En pausa", error: "Error", interrupted: "Interrumpido", idle: "Disponible" };
+export const STATUS_LABEL = { approval: "Esperando aprobación", active: "Trabajando", waiting: "En espera", done: "Listo", paused: "En pausa", error: "Error", interrupted: "Interrumpido", idle: "Disponible" };

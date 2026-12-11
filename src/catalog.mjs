@@ -2,10 +2,11 @@
 // especialista con propósito, entregable y límites propios.
 // `contexto(profile, mision)` devuelve SOLO la parte del expediente que necesita.
 import { paybackUnits, productEconomics, cashFlowProjection, breakEven } from "./finance.mjs";
+import { demandForecast, metricsSnapshot } from "./analytics.mjs";
 
-const basico = (p) => ({ nombre: p.nombre, tipo: p.tipo, etapa: p.etapa, ubicacion: p.ubicacion, moneda: p.moneda });
+const basico = (p) => ({ nombre: p.nombre, tipo: p.tipo, etapa: p.etapa, ubicacion: p.ubicacion, moneda: p.moneda, recursos:p.recursos, restricciones:p.restricciones });
 
-export const AREAS = ["Investigación", "Estrategia", "Finanzas", "Marketing", "Operaciones"];
+export const AREAS = ["Investigación", "Análisis", "Planeación", "Estrategia", "Producto", "Finanzas", "Ventas", "Marketing", "Clientes", "Operaciones"];
 
 export const catalog = [
   {
@@ -55,7 +56,7 @@ export const catalog = [
     herramientas: ["Calculadora financiera determinista de CrewFlow"],
     formato_resultado: "Tabla de márgenes, límites para ofertas y conclusión clara. Cifras tomadas solo de los cálculos entregados.",
     limites: ["No recalcula a mano: usa las cifras calculadas", "No es asesoría contable o fiscal certificada"],
-    contexto: (p, m) => ({ ...basico(p), calculos: { economia_por_producto: productEconomics(p), punto_de_equilibrio: breakEven(p), recuperacion_inversion_brownie: m.presupuesto ? paybackUnits(p, "brownie", m.presupuesto) : null } }),
+    contexto: (p, m) => ({ ...basico(p), calculos: { economia_por_producto: productEconomics(p), punto_de_equilibrio: breakEven(p), recuperacion_inversion: m.presupuesto == null ? [] : p.productos.map((product) => paybackUnits(p, product.id, m.presupuesto)) } }),
   },
   {
     id: "planificador_presupuesto",
@@ -104,6 +105,90 @@ export const catalog = [
     formato_resultado: "Capacidad vs. demanda, insumos a reponer (cantidad y fecha) y riesgos operativos.",
     limites: ["No hace pedidos a proveedores", "Señala cuando la demanda supera la capacidad"],
     contexto: (p) => ({ ...basico(p), operaciones: p.operaciones, ventas_semana: p.productos.map(({ nombre, ventas_semana }) => ({ nombre, ventas_semana })) }),
+  },
+  {
+    id: "prediccion_demanda",
+    nombre: "Agente de predicción y demanda",
+    area: "Planeación",
+    icono: "📈",
+    proposito: "Estima ventas, inventario y necesidades futuras según datos históricos, temporada y campañas.",
+    capacidades: ["Pronosticar ventas por semana", "Estimar demanda de productos e insumos", "Ajustar por temporada y campañas planeadas", "Comparar demanda esperada con capacidad"],
+    herramientas: ["Pronóstico determinista de CrewFlow (historial semanal)", "Temporada y campañas de la misión"],
+    formato_resultado: "Pronóstico con horizonte explícito, rango por semana, supuestos y nivel de confianza; insumos necesarios.",
+    limites: ["Siempre indica horizonte, supuestos y confianza", "Usa las cifras del pronóstico entregado; los ajustes por temporada o campaña van como supuestos", "No es una garantía de ventas"],
+    contexto: (p, m) => ({ ...basico(p), pronostico: demandForecast(p), historial_semanal: p.historial_semanal, temporada: p.temporada, capacidad_semanal: p.operaciones.capacidad_semanal, inventario: p.operaciones.inventario, presupuesto_mision: m.presupuesto ?? null }),
+  },
+  {
+    id: "ventas_conversion",
+    nombre: "Agente de ventas y conversión",
+    area: "Ventas",
+    icono: "🧭",
+    proposito: "Mejora el recorrido desde el primer contacto hasta la compra.",
+    capacidades: ["Mapear el recorrido de compra", "Detectar dónde se pierden clientes", "Proponer respuestas y llamados a la acción", "Definir cómo medir la conversión"],
+    herramientas: ["Recorrido de venta y canales del perfil"],
+    formato_resultado: "Recorrido por etapas con el punto de fuga principal, 3 mejoras concretas (con textos listos) y la métrica para cada una.",
+    limites: ["No contacta clientes ni envía mensajes", "No cambia precios: las ofertas dependen de Finanzas y Estrategia"],
+    contexto: (p) => ({ ...basico(p), recorrido: p.ventas.recorrido, canales_actuales: p.clientes.canales_actuales, ticket_promedio: p.clientes.ticket_promedio, horario: p.operaciones.horario }),
+  },
+  {
+    id: "fidelizacion",
+    nombre: "Agente de fidelización",
+    area: "Clientes",
+    icono: "💛",
+    proposito: "Propone acciones para aumentar compras repetidas y recuperar clientes.",
+    capacidades: ["Diseñar programas de lealtad sencillos", "Planear mensajes para recuperar clientes", "Calcular el costo de un beneficio contra su margen", "Definir cómo medir la recompra"],
+    herramientas: ["Datos de clientes y recurrencia del perfil", "Márgenes calculados por Finanzas"],
+    formato_resultado: "1–2 acciones de fidelización con mecánica, costo por cliente, condición de margen y métrica de recompra.",
+    limites: ["No envía mensajes ni recolecta datos personales sin aprobación", "Ningún beneficio puede dejar un producto sin margen"],
+    contexto: (p) => ({ ...basico(p), clientes: p.clientes, economia_por_producto: productEconomics(p).map(({ producto, precio, contribucion_unitaria }) => ({ producto, precio, contribucion_unitaria })) }),
+  },
+  {
+    id: "desarrollo_producto",
+    nombre: "Agente de desarrollo de producto",
+    area: "Producto",
+    icono: "🧪",
+    proposito: "Diseña mejoras y pruebas pequeñas para nuevos productos o servicios.",
+    capacidades: ["Convertir comentarios en ideas de producto", "Diseñar pruebas pequeñas y baratas", "Definir criterio de éxito antes de lanzar", "Estimar costo unitario de una idea"],
+    herramientas: ["Productos, costos y comentarios del perfil"],
+    formato_resultado: "1–2 ideas con hipótesis, prueba de una semana (cantidad, costo, horario) y criterio para seguir o descartar.",
+    limites: ["Propone pruebas pequeñas, no lanzamientos completos", "Respeta la capacidad de producción disponible"],
+    contexto: (p) => ({ ...basico(p), productos: p.productos.map(({ nombre, precio, costo_ingredientes, empaque, ventas_semana }) => ({ nombre, precio, costo_ingredientes, empaque, ventas_semana })), comentarios_clientes: p.clientes.comentarios_frecuentes, capacidad_semanal: p.operaciones.capacidad_semanal, personal: p.operaciones.personal, restricciones: p.restricciones }),
+  },
+  {
+    id: "proveedores_compras",
+    nombre: "Agente de proveedores y compras",
+    area: "Operaciones",
+    icono: "🚚",
+    proposito: "Compara proveedores y recomienda qué, cuándo y cuánto comprar.",
+    capacidades: ["Comparar precio, mínimo y tiempo de entrega", "Calcular cuánto comprar según consumo", "Fijar puntos de reorden", "Señalar riesgos de abasto"],
+    herramientas: ["Inventario, consumo y proveedores del perfil"],
+    formato_resultado: "Tabla de compra recomendada (insumo, proveedor, cantidad, fecha, costo) y puntos de reorden.",
+    limites: ["No hace pedidos ni pagos: todo queda para aprobación", "Toda compra debe caber en la caja disponible"],
+    contexto: (p) => ({ ...basico(p), inventario: p.operaciones.inventario, proveedores: p.proveedores, caja_disponible: p.finanzas.caja_disponible }),
+  },
+  {
+    id: "procesos_calidad",
+    nombre: "Agente de procesos y calidad",
+    area: "Operaciones",
+    icono: "⚙️",
+    proposito: "Encuentra cuellos de botella y propone procesos más claros y consistentes.",
+    capacidades: ["Detectar cuellos de botella", "Escribir procedimientos paso a paso", "Proponer listas de verificación", "Definir estándares de calidad medibles"],
+    herramientas: ["Procesos, horarios y personal del perfil"],
+    formato_resultado: "Cuello de botella principal con su causa, procedimiento o lista de verificación lista para usar y un indicador de seguimiento.",
+    limites: ["No cambia turnos ni contrata: lo propone", "Las mejoras deben poder hacerse con el equipo actual"],
+    contexto: (p) => ({ ...basico(p), procesos: p.procesos, personal: p.operaciones.personal, horario: p.operaciones.horario, comentarios_clientes: p.clientes.comentarios_frecuentes }),
+  },
+  {
+    id: "metricas_negocio",
+    nombre: "Agente de métricas del negocio",
+    area: "Análisis",
+    icono: "📊",
+    proposito: "Revisa indicadores, detecta cambios y señala qué conviene investigar.",
+    capacidades: ["Comparar la semana contra su promedio", "Separar cambios relevantes del ruido", "Relacionar indicadores entre sí", "Proponer qué investigar después"],
+    herramientas: ["Indicadores deterministas de CrewFlow (historial semanal y punto de equilibrio)"],
+    formato_resultado: "Tabla de indicadores con cambio contra el promedio, 2–3 cambios relevantes y la pregunta a investigar de cada uno.",
+    limites: ["Usa solo las cifras calculadas", "Distingue correlación de causa: lo que no se puede probar queda como hipótesis"],
+    contexto: (p) => ({ ...basico(p), indicadores: metricsSnapshot(p), historial_semanal: p.historial_semanal, punto_de_equilibrio: breakEven(p) }),
   },
 ];
 

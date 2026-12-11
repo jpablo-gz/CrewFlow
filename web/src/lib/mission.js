@@ -1,6 +1,6 @@
 // Transporte de misiones: usa el servidor (Claude o demo) si está disponible;
 // si no (p. ej. versión publicada estática), ejecuta el motor local en modo demo.
-import { businessProfile } from "../../../src/profile.mjs";
+
 
 export async function detectMode() {
   try {
@@ -9,20 +9,18 @@ export async function detectMode() {
     const j = await r.json();
     return { transport: "server", modo: j.modo, modelo: j.modelo };
   } catch {
-    return { transport: "local", modo: "demo", modelo: null };
+    return { transport: "server", modo: "pending", modelo: null };
   }
 }
 
-export async function startMission(need, onEvent, transport, signal) {
-  if (transport === "local") {
-    const [{ runMission }, { demoCall }] = await Promise.all([
-      import("../../../src/contractor.mjs"),
-      import("../../../src/demo.mjs"),
-    ]);
-    await runMission({ need, profile: businessProfile, llm: demoCall, emit: onEvent, signal });
-    return;
-  }
-  const res = await fetch("api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ need }), signal });
+export async function prepareMission(input, signal) {
+  const res = await fetch('api/prepare',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input),signal});
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function startMission(need, onEvent, transport, signal, preparation) {
+  const res = await fetch("api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(preparation ?? {need}), signal });
   if (!res.ok) throw new Error(await res.text());
   if (!res.body || !res.headers.get("content-type")?.includes("text/event-stream")) {
     throw new Error("El servidor no envió el progreso de la misión.");
@@ -53,5 +51,3 @@ export async function startMission(need, onEvent, transport, signal) {
     reader.releaseLock();
   }
 }
-
-export { businessProfile };

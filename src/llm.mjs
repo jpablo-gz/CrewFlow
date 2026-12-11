@@ -1,17 +1,19 @@
 // Capa mínima sobre la API de Claude: una llamada con salida estructurada (Zod).
 import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+
+try { process.loadEnvFile(); } catch(error) {if(error.code !== 'ENOENT') throw error;}
 
 export const MODEL = process.env.CREWFLOW_MODEL || "claude-opus-5-5";
 
 let client;
-const getClient = () => (client ??= new Anthropic());
+const getClient = () => (client ??= new Anthropic({apiKey:process.env.ANTHROPIC_API_KEY}));
 
 export class RefusalError extends Error {}
 
 /**
  * Llama a Claude y devuelve el objeto validado contra `schema`.
- * - Fallback de rechazo en el servidor activado (fallbacks: "default").
+ * - Clave del proveedor configurada exclusivamente en el servidor.
  * - `webSearch`: añade la herramienta de búsqueda web del servidor.
  */
 export async function structuredCall({ system, user, schema, effort = "medium", webSearch = false, signal }) {
@@ -19,15 +21,13 @@ export async function structuredCall({ system, user, schema, effort = "medium", 
   const messages = [{ role: "user", content: user }];
 
   for (let turn = 0; turn < 4; turn++) {
-    const response = await getClient().beta.messages.parse({
+    const response = await getClient().messages.parse({
       model: MODEL,
       max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       messages,
       ...(tools ? { tools } : {}),
-      output_config: { effort, format: betaZodOutputFormat(schema) },
+      output_config: { effort, format: zodOutputFormat(schema) },
     }, { signal });
 
     if (response.stop_reason === "refusal") {

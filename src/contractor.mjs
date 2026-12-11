@@ -1,7 +1,7 @@
 // El Contratista: planea el equipo, coordina dependencias, activa refuerzos
 // cuando un resultado lo requiere e integra los entregables.
 import { catalog, byId, publicCatalog } from "./catalog.mjs";
-import { PlanSchema, DeliverableSchema, IntegrationSchema } from "./schemas.mjs";
+import { PlanSchema, DeliverableSchema, IntegrationSchema, IntakeSchema } from "./schemas.mjs";
 
 export const ESTADOS = {
   disponible: "Disponible",
@@ -24,7 +24,7 @@ Reglas para formar el equipo:
 - Usa depende_de cuando un especialista necesita el resultado de otro (p. ej., una campaña depende de los límites de margen). Si las tareas son independientes, deja depende_de vacío para que trabajen en paralelo.
 - Si el usuario no pidió piezas listas para publicar, no contrates al Creador de contenido: queda disponible por si un especialista lo solicita.
 - Explica en no_contratados por qué cada agente restante queda en pausa (frases cortas).
-- No detengas la misión por datos faltantes: anótalos como supuestos.
+- No inventes cifras ni hechos. Explica los datos faltantes y limita el resultado a lo verificable. Los escenarios propuestos deben indicar sus supuestos.
 - Escribe en español, claro y sin jerga técnica.
 
 Catálogo de especialistas:
@@ -45,12 +45,12 @@ Límites: ${agent.limites.join("; ")}.
 
 Reglas generales:
 - Entrega trabajo terminado y utilizable, no consejos genéricos. Sé concreto con cifras, fechas y textos.
-- Usa solo el contexto que recibes; si falta un dato, haz un supuesto razonable y decláralo.
+- Usa solo el contexto que recibes. Si falta un dato, pide el dato o entrega una alternativa cualitativa. Nunca inventes cifras para completar un cálculo o gráfico. Las fuentes deben ser consultas reales, con URL y fecha.
 - Nunca publiques, compres ni contactes a terceros: todo es una propuesta sujeta a aprobación del usuario.
 - Respeta los resultados de otros especialistas que recibas; si ves una contradicción, señálala.
 - Extensión: entregable de 150–400 palabras. Escribe en español.`;
 
-function sanitizePlan(plan) {
+export function sanitizePlan(plan) {
   const seen = new Set();
   const equipo = plan.equipo
     .filter((m) => Object.hasOwn(byId, m.agente_id) && !seen.has(m.agente_id) && seen.add(m.agente_id))
@@ -75,7 +75,7 @@ function sanitizePlan(plan) {
  * Ejecuta una misión completa. El modo demo usa `context` para leer los datos de cada tarea directamente.
  * `emit(evento, datos)` informa el progreso a la interfaz.
  */
-export async function runMission({ need, profile, llm, emit, signal }) {
+export async function runMission({ need, profile, llm, emit, signal, approvedPlan, solo = false }) {
   signal?.throwIfAborted();
   const call = async (options, context) => {
     signal?.throwIfAborted();
@@ -88,7 +88,7 @@ export async function runMission({ need, profile, llm, emit, signal }) {
 
   // 1–3. Revisar contexto y seleccionar especialistas.
   emit("contratista", { fase: "analizando", mensaje: "Revisando el perfil del negocio y la necesidad…" });
-  const rawPlan = await call({
+  const rawPlan = approvedPlan || await call({
     system: CONTRACTOR_SYSTEM(profile),
     user: `Necesidad del usuario:\n"""${need}"""\n\nForma el equipo para esta misión.`,
     schema: PlanSchema,
@@ -111,7 +111,8 @@ export async function runMission({ need, profile, llm, emit, signal }) {
     const agent = byId[m.agente_id];
     setEstado(agent.id, ESTADOS.activo, m.mision);
     const insumos = m.depende_de.map((d) => ({ de: byId[d].nombre, resumen: resultados[d].resumen, entregable: resultados[d].entregable, error: resultados[d].error }));
-    const user = [
+    try {
+      const user = [
       `Misión asignada por el Contratista: ${m.mision}`,
       `Entregable esperado: ${m.entregable_esperado}`,
       `Necesidad original del usuario: "${need}"`,
@@ -119,10 +120,12 @@ export async function runMission({ need, profile, llm, emit, signal }) {
       `Contexto del negocio (solo lo necesario para tu tarea):\n${JSON.stringify(agent.contexto(profile, plan))}`,
       insumos.length ? `Resultados de otros especialistas (si falló alguno, declara lo que queda sin verificar):\n${JSON.stringify(insumos)}` : "",
     ].filter(Boolean).join("\n\n");
-    try {
       const out = await call({ system: SPECIALIST_SYSTEM(agent), user, schema: DeliverableSchema, effort: "medium", webSearch: !!agent.usaWeb }, { agentId: agent.id, plan });
+      if (agent.usaWeb && !out.fuentes?.length) {
+        out.supuestos = [...out.supuestos, 'No se recibieron fuentes externas verificables. Los hallazgos requieren validación.'];
+      }
       resultados[agent.id] = out;
-      setEstado(agent.id, ESTADOS.completado, out.resumen);
+      setEstado(agent.id, out.preguntas_pendientes?.length ? ESTADOS.esperando : ESTADOS.completado, out.resumen);
       emit("entregable", { agente_id: agent.id, ...out });
       return out;
     } catch (err) {
@@ -144,6 +147,10 @@ export async function runMission({ need, profile, llm, emit, signal }) {
       const out = await runAgent(assignment);
       const req = out?.solicitar_especialista;
       if (!req || !Object.hasOwn(byId, req.agente_id)) return;
+      if (approvedPlan) {
+        if (!assignments.has(req.agente_id)) emit('solicitud_refuerzo', {agente_id:req.agente_id, motivo:req.motivo});
+        return;
+      }
       if (assignments.has(req.agente_id) || refuerzos >= MAX_REFUERZOS) return;
       refuerzos++;
       const solicitante = id;
@@ -166,13 +173,21 @@ export async function runMission({ need, profile, llm, emit, signal }) {
     await Promise.all(executions.values());
   }
 
+  if (equipo.length && Object.values(resultados).every((out) => out.error)) {
+    throw new Error('Los especialistas no pudieron completar la tarea. Los errores individuales se conservaron para revisión.');
+  }
   // 5. Integrar.
   emit("contratista", { fase: "integrando", mensaje: "Integrando los entregables y revisando que sean compatibles…" });
   const paquete = equipo.map((m) => {
     const { solicitar_especialista, ...resultado } = resultados[m.agente_id];
     return { especialista: byId[m.agente_id].nombre, mision: m.mision, ...resultado };
   });
-  const final = await call({
+  const final = solo ? {
+    titulo: byId[equipo[0].agente_id].nombre,
+    resultado_principal: resultados[equipo[0].agente_id].entregable || resultados[equipo[0].agente_id].resumen,
+    acciones: [], decisiones_para_aprobar: resultados[equipo[0].agente_id].decisiones_para_aprobar,
+    supuestos_y_faltantes: resultados[equipo[0].agente_id].supuestos, ajustes_de_coherencia: [],
+  } : await call({
     system: INTEGRATOR_SYSTEM,
     user: `Necesidad del usuario: "${need}"\nResultado esperado: ${plan.resultado_esperado}\nPresupuesto: ${plan.presupuesto == null ? "Sin especificar" : `${plan.presupuesto} ${profile.moneda}`}\nRestricciones y supuestos: ${JSON.stringify([...(profile.restricciones ?? []), ...plan.supuestos])}\n\nEntregables de los especialistas:\n${JSON.stringify(paquete)}\n\nEntrega una propuesta priorizada y lista para revisar. Resultado principal de 200–450 palabras.`,
     schema: IntegrationSchema,
@@ -187,4 +202,15 @@ export async function runMission({ need, profile, llm, emit, signal }) {
     final,
     estados,
   };
+}
+
+export async function prepareMission({need, profile, llm, signal, answers = [], agentId}) {
+  const intake = await llm({system: `Eres el Contratista de CrewFlow. Decide si faltan datos INDISPENSABLES para esta solicitud. Haz de cero a cuatro preguntas concretas. Evita preguntar lo que ya está en el perfil o en las respuestas. Si el usuario declara que no sabe un dato, limita el alcance y explícalo. Nunca inventes datos.`, user: JSON.stringify({necesidad:need, perfil:profile, respuestas:answers}), schema:IntakeSchema, signal});
+  if (intake.preguntas.length) return intake;
+  const plan = agentId ? {
+    interpretacion:intake.interpretacion, resultado_esperado:byId[agentId].formato_resultado, presupuesto:null,
+    equipo:[{agente_id:agentId,mision:need,entregable_esperado:byId[agentId].formato_resultado,depende_de:[]}], no_contratados:[], supuestos:[],
+  } : await llm({system:CONTRACTOR_SYSTEM(profile), user:JSON.stringify({need,answers}), schema:PlanSchema,signal});
+  if (!plan.equipo.length || plan.equipo.length === catalog.length) throw new Error('El equipo propuesto debe seleccionar especialistas concretos. Reintenta preparar la misión.');
+  return {...intake, plan:sanitizePlan(plan)};
 }

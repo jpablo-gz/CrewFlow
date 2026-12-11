@@ -5,7 +5,6 @@ export default defineConfig({
   root: "web",
   base: "./",
   plugins: [react()],
-  resolve: { alias: { zod: new URL("./web/src/lib/zod-stub.js", import.meta.url).pathname } },
   build: { outDir: "dist", emptyOutDir: true, assetsInlineLimit: 0 },
   server: {
     port: 5173,

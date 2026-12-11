@@ -43,3 +43,8 @@ export const IntegrationSchema = z.object({
   supuestos_y_faltantes: z.array(z.string()),
   ajustes_de_coherencia: z.array(z.string()).describe("Contradicciones encontradas entre especialistas y cómo se resolvieron."),
 });
+
+export const IntakeSchema = z.object({
+  interpretacion: z.string(),
+  preguntas: z.array(z.object({id: z.string(), pregunta:z.string()})).max(4),
+});

@@ -1,3 +1,4 @@
+import { deliverableText, download } from "../lib/export.js";
 import { useState } from "react";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { AgentIcon, AgentTag, Empty, Page, PageHeader, StatusPill } from "../components/ui.jsx";
@@ -64,6 +65,7 @@ export default function Deliverables({ state }) {
 }
 
 export function DeliverableDetail({ m, dkey, onApprove }) {
+  const [copyStatus,setCopyStatus] = useState('');
   const missing = <Page><Empty title="No encontramos este entregable" action={<a className="btn primary" href={href("/entregables")}>Ver entregables</a>} /></Page>;
   if (!m) return missing;
   const isResult = dkey === "resultado";
@@ -85,6 +87,8 @@ export function DeliverableDetail({ m, dkey, onApprove }) {
           <a className="inlineLink" href={href(`/misiones/${m.id}`)}>Ver misión →</a>
         </>}
       />
+      {m.modo === "demo" && <p className="configNotice">Demostración con datos ficticios.</p>}
+      <div className="formActions"><button className="btn primary" onClick={() => download(`crewflow-${m.id}-${dkey}.md`,deliverableText(m,dkey),'text/markdown;charset=utf-8')}>Exportar Markdown</button><button className="btn ghost" onClick={async () => {try {await navigator.clipboard.writeText(deliverableText(m,dkey)); setCopyStatus('Copiado.');} catch {setCopyStatus('No se pudo copiar. Usa Exportar Markdown.');}}}>Copiar</button><span role="status">{copyStatus}</span></div>
       <article className="card reader">
         {isResult
           ? <ResultBody state={view} approvals={m.approvals} onApprove={approve} flat />

@@ -1,3 +1,4 @@
+import Preparation from "../components/Preparation.jsx";
 import { lazy, Suspense, useState } from "react";
 import { ArrowRight, Check, Compass, RotateCcw, Square, Sparkles } from "lucide-react";
 import { AgentIcon, AgentTag, Empty, Page, PageHeader, ProgressBar, StatusPill } from "../components/ui.jsx";
@@ -11,13 +12,13 @@ const Drawer = lazy(() => import("../components/Drawer.jsx"));
 const PHASE = { analizando: "Armando el equipo…", coordinando: "Los especialistas están trabajando…", integrando: "Integrando resultados…" };
 const clock = (t) => (t ? new Date(t).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) : "");
 
-export default function MissionDetail({ m, onCancel, onApprove }) {
+export default function MissionDetail({ m, onCancel, onApprove, onPrepare, onExecute, onRevise, ready }) {
   const [selected, setSelected] = useState(null);
   if (!m) return <Page><Empty title="No encontramos esta misión" action={<a className="btn primary" href={href("/misiones")}>Ver misiones</a>} /></Page>;
 
   const { estados, contractor } = effective(m);
   const st = MISSION_STATUS[m.phase];
-  const running = m.phase === "running";
+  const running = ["running","preparing"].includes(m.phase);
   const done = m.team.filter((t) => estados[t.agente_id] === "Completado").length;
   const pend = pendingApprovals(m);
   const view = { ...m, estados, contractor };
@@ -34,10 +35,13 @@ export default function MissionDetail({ m, onCancel, onApprove }) {
         </>}
       />
 
+      {m.modo === 'demo' && <p className="configNotice">Misión de demostración con datos ficticios.</p>}
+      {m.revisionOf && <a className="inlineLink" href={href(`/misiones/${m.revisionOf}`)}>Consultar versión anterior</a>}
+      <Preparation key={m.phase + (m.token || '')} m={m} onPrepare={onPrepare} onExecute={onExecute} onRevise={onRevise} ready={ready} />
       {/* Progreso */}
       <section className="card progressCard">
         <div className="pcTop">
-          <span className="who"><Compass size={15} /></span>
+          <span className="who"><AgentIcon id="contratista" size={30} /></span>
           <p>{m.plan?.interpretacion || (running ? PHASE[contractor] || "Revisando tu negocio…" : "La misión se detuvo antes de formar el equipo.")}</p>
         </div>
         <ProgressBar value={progress(m)} k={st.k} />
@@ -98,7 +102,7 @@ export default function MissionDetail({ m, onCancel, onApprove }) {
           <ol className="activity" aria-live="polite">
             {m.messages.map((x, i) => (
               <li key={i} className={x.role}>
-                <span className="aDot">{x.role === "contratista" ? <Compass size={12} /> : x.agent ? <AgentIcon id={x.agent} size={20} /> : null}</span>
+                <span className="aDot">{x.role === "contratista" ? <AgentIcon id="contratista" size={24} /> : x.agent ? <AgentIcon id={x.agent} size={20} /> : null}</span>
                 <span className="aText">
                   {x.role === "user" ? <><b>Tú</b> {x.text}</> : x.role === "contratista" ? <><b>Contratista</b> {x.text}</> : x.text}
                   {x.action && <a className="inlineLink" href={href(`/entregables/${m.id}/resultado`)}>Ver propuesta →</a>}

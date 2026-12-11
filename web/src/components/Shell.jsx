@@ -11,13 +11,13 @@ export const NAV = [
 
 const Logo = () => (
   <a className="brand" href={href("/")} aria-label="CrewFlow, inicio">
-    <span className="mark"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+    <img className="mark" src={`${import.meta.env.BASE_URL}crewflow-mascot.png`} width="36" height="36" alt="" />
     CrewFlow
   </a>
 );
 
 export default function Shell({ section, badges, profile, mode, children }) {
-  const modeLabel = mode?.modo === "claude" ? `Claude · ${mode.modelo}` : mode ? "Modo demo" : "Conectando…";
+  const modeLabel = mode?.modo === "claude" ? `Claude · ${mode.modelo}` : mode?.modo === "demo" ? "Modo demo" : mode ? "IA pendiente" : "Conectando…";
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Navegación principal">
@@ -32,14 +32,14 @@ export default function Shell({ section, badges, profile, mode, children }) {
           ))}
         </nav>
         <a className="bizCard" href={href("/negocio")}>
-          <span className="bizIcon">☕</span>
-          <span><b>{profile.nombre}</b><small><i className={`live ${mode?.modo === "claude" ? "on" : ""}`} />{modeLabel}</small></span>
+          <Store size={22} />
+          <span><b>{profile.nombre || "Tu negocio"}</b><small><i className={`live ${mode?.modo === "claude" ? "on" : ""}`} />{modeLabel}</small></span>
         </a>
       </aside>
 
       <header className="mobileTop">
         <Logo />
-        <span className="modeChip"><i className={`live ${mode?.modo === "claude" ? "on" : ""}`} />{mode?.modo === "claude" ? "Claude" : "Demo"}</span>
+        <span className="modeChip"><i className={`live ${mode?.modo === "claude" ? "on" : ""}`} />{mode?.modo === "claude" ? "Claude" : mode?.modo === "demo" ? "Demo" : "IA pendiente"}</span>
       </header>
 
       <main className="main" id="main">{children}</main>

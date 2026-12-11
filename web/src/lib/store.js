@@ -6,13 +6,21 @@ const KEY = "crewflow.missions.v1";
 const msg = (role, text, extra = {}) => ({ role, text, at: Date.now(), ...extra });
 
 export const emptyMission = (id, need) => ({
-  id, need, createdAt: Date.now(), phase: "running", contractor: "analizando",
+  id, need, createdAt: Date.now(), phase: "preparing", contractor: "analizando",
   messages: [msg("user", need)], plan: null, team: [], estados: {}, entregables: {}, final: null, approvals: {},
 });
 
 // Eventos del Contratista sobre UNA misión (misma lógica que la versión anterior).
 function missionReducer(s, type, d) {
   switch (type) {
+    case "prepared":
+      return {...s, ...d, phase:d.plan ? 'approval' : 'information', team:d.plan?.equipo || [], estados:Object.fromEntries((d.plan?.equipo || []).map((m) => [m.agente_id,'Esperando aprobación'])), contractor:'esperando'};
+    case "execute":
+      return {...s,phase:'running',contractor:'coordinando'};
+    case "preparing":
+      return {...s,...d,phase:'preparing',contractor:'analizando'};
+    case "solicitud_refuerzo":
+      return {...s,messages:[...s.messages,msg('system',`Se necesita otro especialista: ${SHORT[d.agente_id]}. ${d.motivo} Puedes crear una revisión con ese agente.`)]};
     case "contratista":
       return { ...s, contractor: d.fase === "analizando" && s.plan ? s.contractor : d.fase };
     case "plan":
@@ -41,7 +49,7 @@ function missionReducer(s, type, d) {
 
 export function reducer(state, action) {
   const [type, d] = action;
-  if (type === "create") return { missions: { ...state.missions, [d.id]: emptyMission(d.id, d.need) }, order: [d.id, ...state.order] };
+  if (type === "create") return { missions: { ...state.missions, [d.id]: {...emptyMission(d.id, d.need), profile:d.profile, answers:d.answers || [], agentId:d.agentId, revisionOf:d.revisionOf} }, order: [d.id, ...state.order] };
   const m = state.missions[d?.id];
   if (!m) return state;
   const next = type === "approve"
@@ -62,7 +70,7 @@ export function loadState() {
     // Una misión que seguía en curso al cerrar la página ya no puede continuar.
     for (const id of raw.order) {
       const m = raw.missions[id];
-      if (m?.phase === "running") raw.missions[id] = { ...m, phase: "canceled", messages: [...m.messages, msg("system", "La misión se interrumpió al cerrar la página.")] };
+      if (["running","preparing"].includes(m?.phase)) raw.missions[id] = { ...m, phase: "canceled", messages: [...m.messages, msg("system", "La misión se interrumpió al cerrar la página.")] };
     }
     return raw;
   } catch {
@@ -71,7 +79,7 @@ export function loadState() {
 }
 
 export function saveState(state) {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* almacenamiento no disponible */ }
+  localStorage.setItem(KEY, JSON.stringify(state));
 }
 
 // ---------- Derivados ----------
@@ -87,6 +95,9 @@ export function effective(m) {
 }
 
 export const MISSION_STATUS = {
+  preparing: {label:'Revisando contexto',k:'active'},
+  information: {label:'Necesita información',k:'waiting'},
+  approval: {label:'Confirmar equipo',k:'approval'},
   running: { label: "En curso", k: "active" },
   done: { label: "Lista para revisar", k: "done" },
   canceled: { label: "Cancelada", k: "interrupted" },
@@ -117,8 +128,14 @@ export function agentStatus(id, state) {
     if (e === "Activo") return { k: "active", label: "Trabajando", mission: running.id };
     if (e === "Esperando información") return { k: "waiting", label: "Esperando información", mission: running.id };
   }
+  const confirmation = missions.find((m) => m.phase === 'approval' && m.team.some((t) => t.agente_id === id));
+  if (confirmation) return {k:'approval',label:'Esperando aprobación',mission:confirmation.id};
   const awaiting = missions.find((m) => pendingApprovals(m).some((p) => p.source === id));
   if (awaiting) return { k: "approval", label: "Esperando aprobación", mission: awaiting.id };
+  const needsInfo = missions.find((m) => m.estados[id] === 'Esperando información' && m.entregables[id]?.preguntas_pendientes?.length);
+  if (needsInfo) return {k:'waiting',label:'Necesita información',mission:needsInfo.id};
+  const completed = missions.find((m) => m.estados[id] === 'Completado' || m.estados[id] === 'Con error');
+  if (completed) return {k:completed.estados[id] === 'Con error' ? 'error' : 'done', label:completed.estados[id] === 'Con error' ? 'Error' : 'Completado',mission:completed.id};
   const latest = missions[0];
   if (latest && latest.estados[id] === "En pausa") return { k: "paused", label: "En pausa", mission: latest.id };
   return { k: "idle", label: "Disponible" };

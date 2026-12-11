@@ -16,6 +16,7 @@ export function AgentTag({ id, small, full, name }) {
 }
 
 export function AgentIcon({ id, size = 40 }) {
+  if (id === 'contratista') return <img className="contractorAvatar" src={`${import.meta.env.BASE_URL}crewflow-mascot.png`} width={size} height={size} alt="Contratista" />;
   const Icon = ICONS[id];
   return (
     <span className="agentIcon" style={{ "--c": COLORS[id], width: size, height: size }}>

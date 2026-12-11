@@ -23,7 +23,7 @@ const AgentNode = memo(({ data }) => {
     >
       <Handle type="target" position={Position.Left} />
       <span className="ring">
-        <span className="iconWrap"><Icon size={18} strokeWidth={1.8} /></span>
+        <span className="iconWrap">{data.id === "contratista" ? <img src={`${import.meta.env.BASE_URL}crewflow-mascot.png`} width="36" height="36" alt="" /> : <Icon size={18} strokeWidth={1.8} />}</span>
         {k === "done" && <span className="badge"><Check size={10} strokeWidth={3} /></span>}
       </span>
       <span className="label">
@@ -71,8 +71,8 @@ function layout(team, estados, contractor, final, hasPlan, selected) {
   const cols = {};
   team.forEach((m) => (cols[level[m.agente_id]] ??= []).push(m.agente_id));
 
-  const hubStatus = contractor === "listo" ? "done" : contractor === "interrumpido" ? "interrupted" : "active";
-  const hubSub = { analizando: "Armando equipo", coordinando: "Coordinando", integrando: "Integrando", listo: "Listo", interrumpido: "Interrumpido" }[contractor] || "";
+  const hubStatus = contractor === "listo" ? "done" : contractor === "interrumpido" ? "interrupted" : contractor === "esperando" ? "waiting" : "active";
+  const hubSub = { analizando: "Armando equipo", coordinando: "Coordinando", integrando: "Integrando", listo: "Listo", interrumpido: "Interrumpido", esperando:"Espera tu respuesta" }[contractor] || "";
   const nodes = [
     { id: "contratista", type: "agent", position: { x: 0, y: -NODE_H / 2 }, data: { id: "contratista", title: "Contratista", sub: hubSub, status: hubStatus, kind: "hub", selected: selected === "contratista" } },
   ];

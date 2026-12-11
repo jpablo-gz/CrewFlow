@@ -1,115 +1,434 @@
-import { TrendingUp } from "lucide-react";
-import { AgentTag, Page, PageHeader } from "../components/ui.jsx";
-import { breakEven, productEconomics, cashFlowProjection } from "../../../src/finance.mjs";
-import { href } from "../lib/router.js";
+import { useState } from "react";
+import { Page, PageHeader } from "../components/ui.jsx";
+import { emptyBusiness } from "../lib/profile.js";
+import { inventoryMovement } from "../../../src/finance.mjs";
 
-const money = (n, d = 0) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: d, maximumFractionDigits: d });
-const label = (k) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-
-export default function Business({ profile, missions }) {
-  const be = breakEven(profile);
-  const econ = productEconomics(profile);
-  const cash = cashFlowProjection(profile);
-  const brownie = econ.find((e) => e.producto.startsWith("Brownie"));
-  const holgura = ((be.ventas_mes_promedio - be.ventas_equilibrio_mes) / be.ventas_mes_promedio) * 100;
-  const budgets = missions.filter((m) => m.plan?.presupuesto != null);
-
+const lines = (value) => value.split("\n");
+const numeric = (value) => (value === "" ? null : Number(value));
+function Field({ label, value, onChange, type = "text" }) {
+  return (
+    <label className="formField">
+      <span>{label}</span>
+      <input
+        type={type}
+        min={type === "number" ? 0 : undefined}
+        step={type === "number" ? "any" : undefined}
+        value={value ?? ""}
+        onChange={(e) =>
+          onChange(type === "number" ? numeric(e.target.value) : e.target.value)
+        }
+      />
+    </label>
+  );
+}
+function Notes({ label, value, onChange }) {
+  return (
+    <label className="formField">
+      <span>{label}</span>
+      <textarea
+        rows={3}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
+export default function Business({ profile, onSave, onboarding = false }) {
+  const [form, setForm] = useState(() =>
+    structuredClone(profile || emptyBusiness()),
+  );
+  const [feedback, setFeedback] = useState("");
+  const set = (key, value) => setForm((p) => ({ ...p, [key]: value }));
+  const nested = (key, field, value) =>
+    setForm((p) => ({ ...p, [key]: { ...p[key], [field]: value } }));
+  const updateRow = (key, index, field, value) =>
+    set(
+      key,
+      form[key].map((row, i) =>
+        i === index ? { ...row, [field]: value } : row,
+      ),
+    );
+  const save = (event) => {
+    event.preventDefault();
+    try {
+      onSave(form);
+      setFeedback("Perfil guardado.");
+    } catch (error) {
+      setFeedback(
+        "No se pudo guardar. Revisa los campos y el almacenamiento del navegador.",
+      );
+    }
+  };
+  const rows = (key, fields, create, label) => (
+    <section className="card">
+      <div className="secHead">
+        <h2>{label}</h2>
+        <button
+          className="btn ghost"
+          type="button"
+          onClick={() => set(key, [...form[key], create()])}
+        >
+          Agregar
+        </button>
+      </div>
+      {form[key].map((row, index) => (
+        <div className="formRows" key={index}>
+          {fields.map(([field, label, type]) => (
+            <Field
+              key={field}
+              label={label}
+              type={type}
+              value={row[field]}
+              onChange={(value) => updateRow(key, index, field, value)}
+            />
+          ))}
+          <button
+            className="btn ghost"
+            type="button"
+            onClick={() =>
+              set(
+                key,
+                form[key].filter((_, i) => i !== index),
+              )
+            }
+          >
+            Quitar
+          </button>
+        </div>
+      ))}
+    </section>
+  );
   return (
     <Page>
       <PageHeader
-        title={<span className="titleWithIcon"><span className="bizIcon lg">☕</span>{profile.nombre}</span>}
-        sub={<><span>{profile.tipo}</span><span className="sep">·</span><span>{profile.etapa}</span><span className="sep">·</span><span>{profile.ubicacion}</span></>}
+        title={onboarding ? "Conozcamos tu negocio" : "Tu negocio"}
+        sub="Completa lo que sepas. Puedes dejar campos vacíos y editarlos después."
       />
-      <p className="note">Perfil de prueba. El Contratista comparte con cada especialista solo la parte que necesita.</p>
-
-      <div className="infoGrid two">
+      <form className="businessForm" onSubmit={save}>
         <section className="card">
-          <h2>Objetivos</h2>
-          <ul className="checks">{profile.objetivos.map((o) => <li key={o}>{o}</li>)}</ul>
-          <h3 className="sub">Restricciones</h3>
-          <ul className="checks warn">{profile.restricciones.map((o) => <li key={o}>{o}</li>)}</ul>
-        </section>
-
-        <section className="card">
-          <h2>Presupuesto y caja</h2>
-          <div className="kpis">
-            <div><span className="muted">Caja disponible</span><b>{money(profile.finanzas.caja_disponible)}</b></div>
-            <div><span className="muted">Ventas del mes</span><b>{money(be.ventas_mes_promedio)}</b></div>
-            <div><span className="muted">Punto de equilibrio</span><b>{money(be.ventas_equilibrio_mes)}</b></div>
-            <div><span className="muted">Utilidad estimada</span><b>{money(be.utilidad_operativa_estimada_mes)}</b></div>
+          <h2>Lo esencial</h2>
+          <div className="formGrid">
+            {[
+              ["nombre", "Nombre"],
+              ["tipo", "Sector o actividad"],
+              ["etapa", "Etapa del negocio"],
+              ["ubicacion", "Ubicación o mercado"],
+              ["moneda", "Moneda (por ejemplo, MXN o EUR)"],
+            ].map(([key, label]) => (
+              <Field
+                key={key}
+                label={label}
+                value={form[key]}
+                onChange={(v) => set(key, v)}
+              />
+            ))}
           </div>
-          <div className="meter" role="img" aria-label={`Ventas ${Math.round(holgura)}% por encima del punto de equilibrio`}>
-            <span style={{ width: `${(be.ventas_equilibrio_mes / be.ventas_mes_promedio) * 100}%` }} />
-          </div>
-          <p className="foot"><TrendingUp size={13} /> {Math.round(holgura)}% por encima del punto de equilibrio · margen de contribución {be.margen_contribucion_ponderado_pct}%</p>
+          <Notes
+            label="Clientes y necesidades"
+            value={form.clientes.perfil}
+            onChange={(v) => nested("clientes", "perfil", v)}
+          />
+          <Notes
+            label="Objetivos, uno por línea"
+            value={form.objetivos.join("\n")}
+            onChange={(v) => set("objetivos", lines(v))}
+          />
+          <Notes
+            label="Recursos disponibles"
+            value={form.recursos}
+            onChange={(v) => set("recursos", v)}
+          />
+          <Notes
+            label="Límites y restricciones, uno por línea"
+            value={form.restricciones.join("\n")}
+            onChange={(v) => set("restricciones", lines(v))}
+          />
+          <Notes
+            label="Canales de venta, uno por línea"
+            value={form.clientes.canales_actuales.join("\n")}
+            onChange={(v) => nested("clientes", "canales_actuales", lines(v))}
+          />
         </section>
-      </div>
-
-      <div className="infoGrid two">
-        <section className="card">
-          <h2>Gastos fijos mensuales</h2>
-          <table className="table">
-            <tbody>
-              {Object.entries(profile.finanzas.gastos_fijos_mes).map(([k, v]) => <tr key={k}><td>{label(k)}</td><td className="num">{money(v)}</td></tr>)}
-              <tr className="total"><td>Total</td><td className="num">{money(be.gastos_fijos_mes)}</td></tr>
-            </tbody>
-          </table>
-        </section>
-        <section className="card">
-          <h2>Caja proyectada · 4 semanas</h2>
-          <table className="table">
-            <thead><tr><th>Semana</th><th className="num">Flujo neto</th><th className="num">Caja final</th></tr></thead>
-            <tbody>{cash.map((c) => <tr key={c.semana}><td>{c.semana}</td><td className="num">{money(c.flujo_neto)}</td><td className="num">{money(c.caja_final)}</td></tr>)}</tbody>
-          </table>
-          {budgets.length > 0 && (
-            <>
-              <h3 className="sub">Presupuestos de misiones</h3>
-              <ul className="plain">
-                {budgets.map((m) => <li key={m.id}><a href={href(`/misiones/${m.id}`)}>{m.need}</a><b>{money(m.plan.presupuesto, 2)}</b></li>)}
-              </ul>
-            </>
+        <details>
+          <summary>Agregar datos para análisis y operaciones</summary>
+          {rows(
+            "productos",
+            [
+              ["nombre", "Producto o servicio"],
+              ["precio", "Precio", "number"],
+              ["costo_ingredientes", "Costo variable directo", "number"],
+              ["empaque", "Empaque u otros costos unitarios", "number"],
+              ["ventas_semana", "Unidades por semana", "number"],
+            ],
+            () => ({
+              id: crypto.randomUUID(),
+              nombre: "",
+              precio: null,
+              costo_ingredientes: null,
+              empaque: null,
+              ventas_semana: null,
+            }),
+            "Productos y servicios",
           )}
-        </section>
-      </div>
-
-      <section className="card">
-        <div className="secHead"><h2>Productos y márgenes</h2><AgentTag id="analista_financiero" small name="Calculado por Finanzas" /></div>
-        <div className="tableWrap">
-          <table className="table">
-            <thead><tr><th>Producto</th><th className="num">Precio</th><th className="num">Costo variable</th><th className="num">Contribución</th><th className="num">Margen</th><th className="num">Ventas/sem</th></tr></thead>
-            <tbody>{econ.map((e) => <tr key={e.producto}><td>{e.producto}</td><td className="num">{money(e.precio)}</td><td className="num">{money(e.costo_variable, 2)}</td><td className="num">{money(e.contribucion_unitaria, 2)}</td><td className="num">{e.margen_contribucion_pct}%</td><td className="num">{e.ventas_semana}</td></tr>)}</tbody>
-          </table>
+          <section className="card">
+            <h2>Finanzas</h2>
+            <div className="formGrid">
+              {[
+                ["caja_disponible", "Caja disponible"],
+                ["ventas_mes_promedio", "Ventas mensuales promedio"],
+                ["comision_tarjeta_pct", "Comisión de cobro (%)"],
+              ].map(([key, label]) => (
+                <Field
+                  key={key}
+                  label={label}
+                  type="number"
+                  value={form.finanzas[key]}
+                  onChange={(v) => nested("finanzas", key, v)}
+                />
+              ))}
+              <Field
+                label="Gastos fijos mensuales totales"
+                type="number"
+                value={
+                  form.finanzas.gastos_fijos_mes
+                    ? Object.values(form.finanzas.gastos_fijos_mes).reduce(
+                        (a, b) => a + b,
+                        0,
+                      )
+                    : null
+                }
+                onChange={(v) =>
+                  nested(
+                    "finanzas",
+                    "gastos_fijos_mes",
+                    v == null ? null : { total: v },
+                  )
+                }
+              />
+            </div>
+          </section>
+          {rows(
+            "historial_semanal",
+            [
+              ["semana", "Semana (fecha de inicio)"],
+              ["ventas", "Ventas", "number"],
+              ["unidades", "Unidades vendidas", "number"],
+            ],
+            () => ({ semana: "", ventas: null, unidades: null }),
+            "Historial semanal en orden cronológico",
+          )}
+          <section className="card">
+            <h2>Operación e inventario</h2>
+            <Field
+              label="Horario"
+              value={form.operaciones.horario}
+              onChange={(v) => nested("operaciones", "horario", v)}
+            />
+            <Field
+              label="Capacidad semanal en unidades"
+              type="number"
+              value={form.operaciones.capacidad_semanal}
+              onChange={(v) => nested("operaciones", "capacidad_semanal", v)}
+            />
+            {form.operaciones.inventario.map((item, index) => (
+              <div className="formRows" key={index}>
+                {[
+                  ["insumo", "Insumo"],
+                  ["cantidad", "Existencia", "number"],
+                  ["unidad", "Unidad"],
+                  ["consumo_semana", "Consumo semanal", "number"],
+                ].map(([key, label, type]) => (
+                  <Field
+                    key={key}
+                    label={label}
+                    type={type}
+                    value={item[key]}
+                    onChange={(v) =>
+                      nested(
+                        "operaciones",
+                        "inventario",
+                        form.operaciones.inventario.map((row, i) =>
+                          i === index ? { ...row, [key]: v } : row,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => {
+                    const input = prompt(
+                      "Movimiento en unidades. Usa signo negativo para salida.",
+                    );
+                    if (input === null || !input.trim()) return;
+                    try {
+                      nested(
+                        "operaciones",
+                        "inventario",
+                        inventoryMovement(
+                          form.operaciones.inventario,
+                          index,
+                          Number(input),
+                        ),
+                      );
+                    } catch (e) {
+                      setFeedback(e.message);
+                    }
+                  }}
+                >
+                  Registrar entrada o salida
+                </button>
+                <button
+                  className="btn ghost"
+                  type="button"
+                  onClick={() =>
+                    nested(
+                      "operaciones",
+                      "inventario",
+                      form.operaciones.inventario.filter((_, i) => i !== index),
+                    )
+                  }
+                >
+                  Quitar
+                </button>
+              </div>
+            ))}
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() =>
+                nested("operaciones", "inventario", [
+                  ...form.operaciones.inventario,
+                  {
+                    insumo: "",
+                    cantidad: null,
+                    unidad: "",
+                    consumo_semana: null,
+                  },
+                ])
+              }
+            >
+              Agregar insumo
+            </button>
+          </section>
+          {rows(
+            "proveedores",
+            [
+              ["proveedor", "Proveedor"],
+              ["insumo", "Producto"],
+              ["precio", "Precio", "number"],
+              ["entrega", "Plazo de entrega"],
+              ["minimo", "Compra mínima", "number"],
+            ],
+            () => ({
+              proveedor: "",
+              insumo: "",
+              precio: null,
+              entrega: "",
+              minimo: null,
+            }),
+            "Proveedores",
+          )}
+          <section className="card">
+            <h2>Recorrido de ventas</h2>
+            <p className="muted">
+              Las cantidades deben pertenecer al mismo periodo y público para
+              comparar etapas.
+            </p>
+            {form.ventas.recorrido.map((row, index) => (
+              <div className="formRows" key={index}>
+                {[
+                  ["paso", "Etapa"],
+                  ["canal", "Canal"],
+                  ["cantidad", "Personas en esta etapa", "number"],
+                  ["dato", "Periodo y fuente"],
+                ].map(([key, label, type]) => (
+                  <Field
+                    key={key}
+                    label={label}
+                    type={type}
+                    value={row[key]}
+                    onChange={(v) =>
+                      nested(
+                        "ventas",
+                        "recorrido",
+                        form.ventas.recorrido.map((r, i) =>
+                          i === index ? { ...r, [key]: v } : r,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+                <button
+                  className="btn ghost"
+                  type="button"
+                  onClick={() =>
+                    nested(
+                      "ventas",
+                      "recorrido",
+                      form.ventas.recorrido.filter((_, i) => i !== index),
+                    )
+                  }
+                >
+                  Quitar
+                </button>
+              </div>
+            ))}
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() =>
+                nested("ventas", "recorrido", [
+                  ...form.ventas.recorrido,
+                  { paso: "", canal: "", cantidad: null, dato: "" },
+                ])
+              }
+            >
+              Agregar etapa
+            </button>
+          </section>
+          {rows(
+            "procesos",
+            [
+              ["proceso", "Proceso"],
+              ["detalle", "Descripción o problema"],
+            ],
+            () => ({ proceso: "", detalle: "" }),
+            "Procesos",
+          )}
+          <Notes
+            label="Competidores conocidos, uno por línea"
+            value={form.competidores_conocidos.join("\n")}
+            onChange={(v) => set("competidores_conocidos", lines(v))}
+          />
+        </details>
+        <p role="status">{feedback}</p>
+        <div className="formActions">
+          <button className="btn primary" type="submit">
+            {onboarding ? "Guardar y continuar" : "Guardar perfil"}
+          </button>
+          {onboarding && (
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() => {
+                try {
+                  onSave(emptyBusiness());
+                } catch {
+                  setFeedback("No se pudo guardar en este navegador.");
+                }
+              }}
+            >
+              Configurar después
+            </button>
+          )}
         </div>
-        <p className="foot">Ejemplo: el brownie deja {money(brownie.contribucion_unitaria, 2)} por pieza ({brownie.margen_contribucion_pct}%).</p>
-      </section>
-
-      <div className="infoGrid two">
-        <section className="card">
-          <h2>Clientes</h2>
-          <p>{profile.clientes.perfil}</p>
-          <div className="kpis three">
-            <div><span className="muted">Ticket promedio</span><b>{money(profile.clientes.ticket_promedio)}</b></div>
-            <div><span className="muted">Clientes por día</span><b>{profile.clientes.clientes_dia}</b></div>
-            <div><span className="muted">Comisión tarjeta</span><b>{profile.finanzas.comision_tarjeta_pct}%</b></div>
-          </div>
-          <h3 className="sub">Canales</h3>
-          <ul className="checks">{profile.clientes.canales_actuales.map((c) => <li key={c}>{c}</li>)}</ul>
-          <h3 className="sub">Lo que dicen</h3>
-          <ul className="quotes">{profile.clientes.comentarios_frecuentes.map((c) => <li key={c}>“{c}”</li>)}</ul>
-        </section>
-        <section className="card">
-          <h2>Operación</h2>
-          <p>{profile.operaciones.horario} · horneado de hasta {profile.operaciones.capacidad_horneado_brownies_dia} brownies al día</p>
-          <table className="table">
-            <thead><tr><th>Insumo</th><th>Existencia</th><th>Consumo/sem</th></tr></thead>
-            <tbody>{profile.operaciones.inventario.map((i) => <tr key={i.insumo}><td>{i.insumo}</td><td>{i.existencia}</td><td>{i.consumo_semana}</td></tr>)}</tbody>
-          </table>
-          <h3 className="sub">Personal</h3>
-          <ul className="checks">{profile.operaciones.personal.map((p) => <li key={p.rol}>{p.rol} · {p.turnos}</li>)}</ul>
-          <h3 className="sub">Competencia</h3>
-          <ul className="checks">{profile.competidores_conocidos.map((c) => <li key={c}>{c}</li>)}</ul>
-        </section>
-      </div>
+        <p className="muted">
+          Tu información se guarda en este navegador. Puedes exportar una copia
+          desde Misiones.
+        </p>
+      </form>
     </Page>
   );
 }

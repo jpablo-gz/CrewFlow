@@ -4,6 +4,7 @@
 import { catalog, byId } from "./catalog.mjs";
 import { PlanSchema, DeliverableSchema, IntegrationSchema } from "./schemas.mjs";
 import { breakEven, productEconomics, paybackUnits, cashFlowProjection } from "./finance.mjs";
+import { demandForecast, metricsSnapshot } from "./analytics.mjs";
 
 const has = (txt, re) => re.test(txt.toLowerCase());
 
@@ -28,11 +29,20 @@ function demoPlan({ need }) {
   const equipo = [];
   const add = (agente_id, mision, depende_de = []) => equipo.push({ agente_id, mision, entregable_esperado: byId[agente_id].formato_resultado, depende_de });
 
-  const quiereContenido = has(need, /public|post|contenido|instagram|redes|anuncio|guion|whatsapp/);
+  const quiereContenido = has(need, /public|post|contenido|instagram|redes|anuncio|guion/);
   const precios = has(need, /precio|costo|margen|cubre/);
-  const ventas = has(need, /venta|vender|campa|promo|clientes/);
   const investigar = has(need, /competen|mercado|tendencia|oportunidad/);
   const caja = has(need, /caja|flujo de efectivo|liquidez|presupuesto/);
+  const pronostico = has(need, /pron[oó]stic|predic|demanda|cu[aá]nto (voy a |vamos a )?vender|pr[oó]xim[oa]s? (semanas?|mes|meses)|temporada/);
+  const conversion = has(need, /convers|embudo|recorrido|primer contacto|consultas?|mensajes? sin respuesta|cerrar (m[aá]s )?ventas/);
+  const fidelizar = has(need, /fideli|lealtad|recompra|vuelvan|regresen|repet|recuperar clientes|clientes frecuentes/);
+  const producto = has(need, /nuevo producto|producto nuevo|lanzar|men[uú]|receta|servicio nuevo|probar (un|una) /);
+  const compras = has(need, /proveedor|insumo|abastec|surtir|qu[eé] comprar|cu[aá]nto comprar/);
+  const procesos = has(need, /proceso|cuello de botella|calidad|esperan|fila|consisten|cierre de caja|desorden/);
+  const metricas = has(need, /m[eé]trica|indicador|kpi|qu[eé] cambi[oó]|bajaron|cayeron|n[uú]meros de la semana/);
+  const especifico = pronostico || conversion || fidelizar || producto || compras || procesos || metricas;
+  // Una petición de campaña dispara el equipo de ventas completo; las peticiones específicas usan su especialista.
+  const ventas = has(need, /vender m[aá]s|aumentar (las )?ventas|subir (las )?ventas|campa|promo/) || (!especifico && has(need, /venta|vender|clientes/));
 
   if (precios || ventas) add("analista_financiero", "Calcular la contribución por producto y el límite para cualquier oferta sin bajar el precio.");
   if (ventas) {
@@ -40,6 +50,13 @@ function demoPlan({ need }) {
     add("disenador_oferta", "Diseñar una oferta atractiva que no reduzca el precio del brownie.", ["analista_financiero"]);
     add("planificador_campanas", "Planear una campaña de una semana dentro del presupuesto.", ["disenador_oferta", "planificador_operaciones"]);
   }
+  if (pronostico) add("prediccion_demanda", "Pronosticar ventas y demanda de brownie para las próximas 4 semanas, con supuestos y confianza.");
+  if (metricas) add("metricas_negocio", "Comparar los indicadores de la última semana con su promedio y señalar qué investigar.");
+  if (conversion) add("ventas_conversion", "Revisar el recorrido desde la primera consulta hasta la compra y proponer mejoras.");
+  if (fidelizar) add("fidelizacion", "Proponer acciones para que los clientes vuelvan y recuperar a los que dejaron de venir.", precios || ventas ? ["analista_financiero"] : []);
+  if (producto) add("desarrollo_producto", "Diseñar una prueba pequeña de producto basada en los comentarios de los clientes.");
+  if (compras) add("proveedores_compras", "Comparar proveedores y recomendar qué, cuándo y cuánto comprar.", pronostico ? ["prediccion_demanda"] : []);
+  if (procesos) add("procesos_calidad", "Encontrar el cuello de botella principal y proponer un procedimiento más claro.");
   if (quiereContenido) add("creador_contenido", "Redactar las piezas de la campaña listas para revisar.", ventas ? ["planificador_campanas"] : []);
   if (investigar) add("investigador_mercado", "Revisar competidores cercanos y tendencias relevantes.");
   if (caja && !ventas) add("planificador_presupuesto", "Proyectar caja a cuatro semanas y revisar el impacto del presupuesto.");
@@ -110,6 +127,48 @@ function demoDeliverable({ agentId, need, profile: p, plan }) {
     }
     case "investigador_mercado":
       return { ...base, resumen: "En modo demo no se consulta la web; se listan hipótesis a verificar.", entregable: "- La cafetería de cadena compite en precio, no en producto artesanal.\n- Tendencia: combos de media tarde para trabajo remoto.", supuestos: ["Sin búsqueda web en modo demo."] };
+    case "prediccion_demanda": {
+      const f = demandForecast(p);
+      const rows = f.semanas.map((w) => `| ${w.semana} | $${w.ventas_esperadas.toLocaleString("es-MX")} | $${w.ventas_rango[0].toLocaleString("es-MX")}–$${w.ventas_rango[1].toLocaleString("es-MX")} | ${w.demanda_brownies} (${w.demanda_brownies_rango[0]}–${w.demanda_brownies_rango[1]}) | ${w.chocolate_necesario_kg} kg |`).join("\n");
+      const last = f.semanas.at(-1);
+      return { ...base, resumen: `En ${f.horizonte_semanas} semanas las ventas llegarían a unos $${last.ventas_esperadas.toLocaleString("es-MX")} por semana y la demanda de brownie a ${last.demanda_brownies}, dentro de la capacidad de ${f.capacidad_brownies_semana}. Confianza ${f.confianza}.`,
+        entregable: `**Horizonte:** ${f.horizonte_semanas} semanas · **Confianza:** ${f.confianza} (${f.semanas_historial} semanas de historial)\n\n| Semana | Ventas esperadas | Rango | Demanda de brownie | Chocolate |\n|---|---:|---|---|---:|\n${rows}\n\n**Lectura:** las ventas crecen unos $${f.tendencia_ventas_semana} por semana. La demanda real de brownie es mayor que lo vendido: se agotó ${f.dias_agotado_promedio} días por semana en promedio. Hornear al menos ${f.semanas[0].demanda_brownies} brownies la próxima semana evita perder esas ventas.\n\n**Temporada:** ${p.temporada} El pronóstico no la incluye; si baja la afluencia, usa el extremo bajo del rango.`,
+        supuestos: f.supuestos, datos_usados: ["Pronóstico determinista de CrewFlow", "Historial semanal del perfil"] };
+    }
+    case "metricas_negocio": {
+      const m = metricsSnapshot(p);
+      const rows = m.indicadores.map((i) => `| ${i.nombre} | ${i.actual.toLocaleString("es-MX")} | ${i.promedio_4_semanas.toLocaleString("es-MX")} | ${i.cambio_pct > 0 ? "+" : ""}${i.cambio_pct}% | ${i.direccion} |`).join("\n");
+      const relevantes = m.indicadores.filter((i) => i.relevante);
+      return { ...base, resumen: relevantes.length ? `Cambio a investigar: ${relevantes.map((i) => i.nombre.toLowerCase()).join(", ")}. Las ventas siguen ${m.margen_sobre_equilibrio_pct}% arriba del punto de equilibrio semanal.` : "Sin cambios relevantes esta semana.",
+        entregable: `**Semana ${m.semana} contra el promedio de las 4 anteriores** (umbral: ±${m.umbral_pct}%)\n\n| Indicador | Semana | Promedio | Cambio | Lectura |\n|---|---:|---:|---:|---|\n${rows}\n\n**Qué investigar**\n- Los días con brownie agotado suben mientras las ventas de brownie también suben: ¿la producción ya va detrás de la demanda?\n- Ventas estables (+${m.indicadores[0].cambio_pct}%): ¿qué parte viene de la tarde? Hoy no se registra por horario.\n\n**Punto de equilibrio semanal:** $${m.ventas_equilibrio_semana.toLocaleString("es-MX")} MXN.`,
+        supuestos: ["La relación entre agotados y ventas de brownie es una hipótesis, no una causa probada."], datos_usados: ["Indicadores deterministas de CrewFlow", "Historial semanal del perfil"] };
+    }
+    case "ventas_conversion":
+      return { ...base, resumen: "El mayor punto de fuga es la respuesta lenta: unas 35 consultas por semana esperan ~3 horas y solo 15 terminan en pedido.",
+        entregable: "**Recorrido actual**\n1. Descubre (Instagram / calle) → 2. Pregunta (DM o WhatsApp, ~35/semana) → 3. Pide (≈15 por WhatsApp) → 4. Paga en mostrador.\n\n**Mejoras**\n1. **Respuestas rápidas en WhatsApp Business** con menú, precios y horario. Texto: *\"¡Hola! Hoy tenemos brownie recién horneado. ¿Te lo apartamos para recoger?\"*\n2. **Apartado con hora de recogida** para que la consulta termine en pedido.\n3. **Enlace al menú en la biografía de Instagram.**\n\n**Métrica:** pedidos ÷ consultas por semana (hoy ≈ 43%). Meta: 55%.",
+        supuestos: ["Tasa de conversión estimada con los datos aproximados del perfil."],
+        decisiones_para_aprobar: ["Aprobar los textos de respuesta rápida"] };
+    case "fidelizacion": {
+      const brownie = productEconomics(p).find((e) => e.producto.toLowerCase().includes("brownie"));
+      return { ...base, resumen: "Tarjeta de sellos: al sexto café, brownie de regalo. Cuesta menos que la contribución de las 5 visitas previas.",
+        entregable: `### 1 · Tarjeta de sellos\n- **Mecánica:** 5 cafés sellados → el 6.º viene con brownie gratis.\n- **Costo por canje:** $${brownie.costo_variable} (costo variable del brownie), frente a $${brownie.contribucion_unitaria} que deja venderlo.\n- **Métrica:** tarjetas canjeadas y visitas por semana de clientes con tarjeta.\n\n### 2 · Recuperar clientes por WhatsApp\n- Mensaje a la lista de 410 contactos solo para quienes no han venido en 30 días (hoy no se registra: empezar a anotarlo).\n> *Te extrañamos en Café Brújula ☕ Esta semana tu americano viene con galleta de avena.*\n\n**Primero:** pedir nombre o teléfono en caja para medir recompra.`,
+        supuestos: ["El 45 % de ventas de clientes frecuentes es una estimación del personal."],
+        decisiones_para_aprobar: ["Aprobar el beneficio de la tarjeta de sellos", "Aprobar el mensaje a la lista de WhatsApp"] };
+    }
+    case "desarrollo_producto":
+      return { ...base, resumen: "Prueba de una semana: caja para llevar de 2 brownies + 2 galletas, respondiendo a \"faltan opciones para llevar\".",
+        entregable: "**Hipótesis:** los clientes de la tarde comprarían un snack para llevar y compartir.\n\n**Prueba (1 semana)**\n- **Producto:** caja con 2 brownies y 2 galletas de avena a $170 (precio regular sumado: $180).\n- **Cantidad:** 6 cajas al día, de 15:00 a 19:00.\n- **Costo variable:** ≈ $52 por caja más $8 de caja de cartón.\n- **Capacidad:** usa 12 de los 24 brownies diarios; reduce la vitrina de la tarde.\n\n**Criterio:** si se venden 4+ cajas al día, se queda en el menú; si no, se descarta.",
+        supuestos: ["Costo de la caja de cartón estimado en $8."],
+        decisiones_para_aprobar: ["Aprobar la prueba de una semana"] };
+    case "proveedores_compras":
+      return { ...base, resumen: "Pedir 5 kg de chocolate a Mayorista Repostería Roma ($1,075) y vasos esta semana; fijar puntos de reorden.",
+        entregable: "| Insumo | Proveedor | Cantidad | Cuándo | Costo |\n|---|---|---:|---|---:|\n| Chocolate | Mayorista Repostería Roma ($215/kg) | 5 kg | Lunes (llega jueves) | $1,075 |\n| Vasos para llevar | Empaques MX | 1,000 pzas | Lunes | $1,100 |\n| Café en grano | Tostador local | 6 kg | Martes | $2,520 |\n| **Total** | | | | **$4,695** |\n\n**Comparativa de chocolate:** el mayorista ahorra $25/kg pero tarda 4 días; usa Cacao Centro solo para emergencias.\n\n**Puntos de reorden:** chocolate 1.5 kg · vasos 300 pzas · café 8 kg.",
+        supuestos: ["Consumo semanal del perfil sin cambios."],
+        decisiones_para_aprobar: ["Aprobar compras por $4,695 MXN"] };
+    case "procesos_calidad":
+      return { ...base, resumen: "Cuello de botella: el brownie se hornea solo en la mañana y la vitrina se repone sin horario, por eso se agota después de las 16:00.",
+        entregable: "**Causa:** todo el horneado ocurre de 7:00 a 11:00 y no hay reserva para la tarde.\n\n**Procedimiento de vitrina (lista de verificación)**\n- [ ] 11:00 · Separar 10 brownies en contenedor rotulado \"Tarde\".\n- [ ] 15:00 · Pasar la reserva a la vitrina.\n- [ ] 17:00 · Si quedan menos de 3, avisar en el grupo del equipo.\n- [ ] Cierre · Anotar la hora en que se agotó.\n\n**Indicador:** días con brownie agotado antes de las 18:00 (hoy ≈ 3 por semana; meta: 1).\n\n**Segundo cuello:** el cierre de caja manual toma 25 min; un formato fijo en hoja de cálculo lo bajaría a unos 10.",
+        decisiones_para_aprobar: ["Aprobar el procedimiento de reserva para la tarde"] };
     default:
       return { ...base, resumen: "Los clientes piden disponibilidad de brownie y opciones para llevar en la tarde.", entregable: "- **Freelancers (tarde):** buscan quedarse a trabajar; valoran recargas y snack.\n- **Oficinistas (para llevar):** compran rápido; valoran cajas para compartir.\n- Problema recurrente: *\"no siempre hay brownie\"*." };
   }
@@ -126,6 +185,15 @@ function demoIntegration({ plan, resultados }) {
       investigador_clientes: "Hallazgos sobre los clientes",
       planificador_presupuesto: "Proyección de caja",
       creador_contenido: "Piezas para revisar",
+      prediccion_demanda: "Pronóstico de demanda",
+      metricas_negocio: "Indicadores de la semana",
+      ventas_conversion: "Recorrido de venta",
+      fidelizacion: "Plan de fidelización",
+      desarrollo_producto: "Prueba de producto",
+      proveedores_compras: "Plan de compras",
+      procesos_calidad: "Proceso de vitrina",
+      planificador_operaciones: "Capacidad y operación",
+      disenador_oferta: "Oferta",
     };
     const nextSteps = {
       analista_financiero: "Actualiza los costos unitarios y compara las ventas del mes con el punto de equilibrio.",
@@ -133,12 +201,21 @@ function demoIntegration({ plan, resultados }) {
       investigador_clientes: "Registra durante una semana cuántas personas preguntan por productos agotados.",
       planificador_presupuesto: "Compara cada viernes la caja real con la proyección.",
       creador_contenido: "Revisa los textos y confirma horarios y disponibilidad antes de publicarlos.",
+      prediccion_demanda: "Ajusta el horneado de la próxima semana al pronóstico y compáralo cada viernes con lo vendido.",
+      metricas_negocio: "Empieza a registrar a qué hora se agota el brownie para confirmar la hipótesis.",
+      ventas_conversion: "Configura las respuestas rápidas y cuenta consultas y pedidos durante una semana.",
+      fidelizacion: "Imprime las tarjetas de sellos y empieza a pedir contacto en caja.",
+      desarrollo_producto: "Prepara las cajas de prueba y registra ventas diarias durante una semana.",
+      proveedores_compras: "Aprueba el pedido del lunes y anota los puntos de reorden junto al inventario.",
+      procesos_calidad: "Pega la lista de verificación junto al horno y revísala al cierre.",
+      planificador_operaciones: "Revisa el inventario antes de ampliar la producción.",
+      disenador_oferta: "Prueba la oferta una semana y mide cuántas veces se pide.",
     };
     const ids = Object.keys(resultados);
     return {
-      titulo: ids.map((id) => titles[id]).join(" · "),
+      titulo: ids.map((id) => titles[id] || byId[id].nombre).join(" · "),
       resultado_principal: ids.map((id) => `### ${titles[id]}\n\n${resultados[id].resumen}\n\n${resultados[id].entregable}`).join("\n\n"),
-      acciones: ids.map((id, index) => ({ prioridad: index + 1, accion: nextSteps[id], cuando: "Esta semana", responsable: "Dueña" })),
+      acciones: ids.map((id, index) => ({ prioridad: index + 1, accion: nextSteps[id] || resultados[id].resumen, cuando: "Esta semana", responsable: "Dueña" })),
       decisiones_para_aprobar: [...new Set(decisions)],
       supuestos_y_faltantes: assumptions,
       ajustes_de_coherencia: [],

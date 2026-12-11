@@ -193,9 +193,18 @@ Para el hackathon, “contratar” agentes debe significar seleccionar módulos 
 
 Una persona sin experiencia técnica puede explicar una necesidad de negocio y ver cómo el Contratista selecciona a los especialistas adecuados, coordina su trabajo y entrega un resultado práctico. La interfaz hace evidente que las áreas son categorías y que los agentes contratados son especialistas específicos que se activan cuando hacen falta.
 
-## Estado del MVP y prioridades
+## Estado de la primera versión funcional
 
-- El catálogo implementado tiene ocho especialistas en cinco áreas. El flujo de Café Brújula muestra las dependencias, los entregables y las decisiones de la propuesta.
-- La demo incluye escenarios de campaña, precios, competencia y caja. Usa un perfil ficticio y presenta la investigación de mercado como hipótesis de trabajo.
-- Para validar la demo del hackathon, falta probar una misión completa con Claude y confirmar que el Investigador de mercado devuelve fuentes y fechas visibles en su entregable.
-- Después de la demo, priorizar el perfil editable y el historial de misiones. El flujo de revisión deberá conservar las decisiones y permitir solicitar cambios sobre una propuesta concreta.
+- Perfil vacío con configuración inicial, edición y datos opcionales. Productos o servicios, moneda, clientes, recursos, restricciones y datos numéricos se guardan en el navegador.
+- Quince especialistas independientes con instrucciones, contexto y herramientas delimitadas. El Contratista revisa faltantes, pide aclaraciones y solicita confirmación del equipo antes de ejecutar.
+- Misiones, resultados individuales, decisiones y revisiones se conservan. Cada misión guarda una copia del perfil utilizado. Se pueden exportar entregables Markdown y una copia de los datos JSON.
+- Visualizaciones de costos, ventas históricas, existencias, distribución de gastos, embudo de ventas y cronograma. La falta de datos se presenta explícitamente.
+- La IA real requiere ANTHROPIC_API_KEY del servidor. El modo de ejemplo se habilita expresamente y utiliza datos ficticios identificados.
+- La mascota aprobada representa al Contratista y la marca del producto. Los especialistas conservan sus colores.
+
+## Validación y trabajo pendiente
+
+- Validar la calidad de resultados y fuentes con una clave real de Anthropic y el modelo seleccionado por el administrador.
+- Para uso compartido, implementar cuentas, almacenamiento del servidor y sincronización entre dispositivos.
+- Incorporar restauración de copias JSON y trabajos que continúen ejecutándose tras cerrar el navegador.
+- Los cambios de inventario se registran manualmente con validación determinista. Las recomendaciones de especialistas requieren revisión del usuario.
