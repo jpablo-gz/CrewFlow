@@ -25,12 +25,12 @@ function Pedido({ p, profile, now, apply }) {
     <motion.article layout="position" layoutId={p.id} className={`svPedido ${tarde ? "tarde" : ""}`} aria-label={`Pedido ${p.folio}${p.cliente ? ` de ${p.cliente}` : ""}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
       <header>
         <b>{quien}</b>
-        <span className="muted">{p.cliente && `#${p.folio} · `}{p.canal}</span>
+        <span className="muted">{p.cliente && `#${p.folio} · `}Canal: {p.canal}</span>
       </header>
       <ul className="svItems">{p.items.map((i, n) => <li key={n}><b>{i.cantidad}×</b> {i.nombre}</li>)}</ul>
       <p className="svDatos">
         {p.prometido && abierto(p) && <span className={tarde ? "malo" : ""}><CalendarDays size={14} aria-hidden="true" />{cuando(p.prometido, now)}</span>}
-        {p.entrega === "envio" ? <span><Truck size={14} aria-hidden="true" />{p.direccion || "Envío"}</span> : <span><Store size={14} aria-hidden="true" />Recoge</span>}
+        {p.entrega === "envio" ? <span><Truck size={14} aria-hidden="true" />{p.direccion || "Envío"}</span> : <span><Store size={14} aria-hidden="true" />Recoge en el negocio</span>}
       </p>
       {p.notas && <p className="svNotas">{p.notas}</p>}
       <div className="svPago">
@@ -79,7 +79,7 @@ export default function Orders({ profile, sales, now, apply, onEdit, onSaveProdu
           </div>
           <LayoutGroup>
             <div className="svTablero">
-              {columnas.map(({ estado, lista }) => (
+              {columnas.filter(({ estado }) => estado === tab).map(({ estado, lista }) => (
                 <section key={estado} className={`svColumna ${estado} ${tab === estado ? "ver" : ""}`} aria-label={ESTADOS[estado]}>
                   <h2>{ESTADOS[estado]} <span>{lista.length}</span></h2>
                   {lista.length ? ordenar(estado, [...lista]).map((p) => <Pedido key={p.id} p={p} profile={profile} now={now} apply={apply} />) : <p className="svVacia">{estado === "nuevo" ? "Todo atendido" : "Sin pedidos"}</p>}

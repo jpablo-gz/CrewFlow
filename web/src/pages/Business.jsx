@@ -102,7 +102,7 @@ export function Notes({ label, value, onChange }) {
     <label className="formField">
       <span>{label}</span>
       <textarea
-        rows={3}
+        rows={2}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -196,7 +196,7 @@ export default function Business({ profile, mode, onSave, onFiles }) {
         }
       />
       <form className="businessForm" onSubmit={save} key={version}>
-        <section className="card">
+        <section className="card businessEssentials">
           <h2>Lo esencial</h2>
           <div className="formGrid">
             {[
@@ -224,10 +224,10 @@ export default function Business({ profile, mode, onSave, onFiles }) {
               ),
             )}
           </div>
-          <SellMode
+          {questions.ready && !questions.idea && <SellMode
             value={form.modalidad}
             onChange={(value) => set("modalidad", value)}
-          />
+          />}
           {questions.ready && (
             <>
               <Notes
@@ -243,30 +243,14 @@ export default function Business({ profile, mode, onSave, onFiles }) {
                 value={form.oferta}
                 onChange={(value) => set("oferta", value)}
               />
-              <Notes
-                label={
-                  questions.idea
-                    ? "¿A quién quieres ayudar?"
-                    : "¿Quiénes son tus clientes?"
-                }
-                value={form.clientes.perfil}
-                onChange={(value) => nested("clientes", "perfil", value)}
-              />
-              <Notes
-                label={
-                  questions.idea
-                    ? "¿Qué quieres validar primero?"
-                    : "¿Qué quieres mejorar ahora?"
-                }
-                value={form.objetivos.join("\n")}
-                onChange={(value) => set("objetivos", lines(value))}
-              />
             </>
           )}
         </section>
         {questions.ready && (
           <details className="disclosure">
-            <summary>Recursos y límites opcionales</summary>
+            <summary>Contexto adicional (opcional)</summary>
+            <Notes label="¿Quiénes son tus clientes?" value={form.clientes.perfil}
+              onChange={(value) => nested("clientes", "perfil", value)} />
             <Notes
               label="Recursos disponibles"
               value={form.recursos}
@@ -358,17 +342,6 @@ export default function Business({ profile, mode, onSave, onFiles }) {
                 />
               </div>
             </section>
-            {questions.established &&
-              rows(
-                "historial_semanal",
-                [
-                  ["semana", "Semana (fecha de inicio)"],
-                  ["ventas", "Ventas", "number"],
-                  ["unidades", "Unidades vendidas", "number"],
-                ],
-                () => ({ semana: "", ventas: null, unidades: null }),
-                "Historial semanal en orden cronológico",
-              )}
             {!questions.services && (
               <section className="card">
                 <h2>Operación e inventario</h2>
@@ -489,81 +462,6 @@ export default function Business({ profile, mode, onSave, onFiles }) {
                 }),
                 "Proveedores",
               )}
-            {questions.established && (
-              <section className="card">
-                <h2>Recorrido de ventas</h2>
-                <p className="muted">
-                  Las cantidades deben pertenecer al mismo periodo y público
-                  para comparar etapas.
-                </p>
-                {form.ventas.recorrido.map((row, index) => (
-                  <div className="formRows" key={index}>
-                    {[
-                      ["paso", "Etapa"],
-                      ["canal", "Canal"],
-                      ["cantidad", "Personas en esta etapa", "number"],
-                      ["dato", "Periodo y fuente"],
-                    ].map(([key, label, type]) => (
-                      <Field
-                        key={key}
-                        label={label}
-                        type={type}
-                        value={row[key]}
-                        onChange={(v) =>
-                          nested(
-                            "ventas",
-                            "recorrido",
-                            form.ventas.recorrido.map((r, i) =>
-                              i === index ? { ...r, [key]: v } : r,
-                            ),
-                          )
-                        }
-                      />
-                    ))}
-                    <button
-                      className="btn ghost"
-                      type="button"
-                      onClick={() =>
-                        nested(
-                          "ventas",
-                          "recorrido",
-                          form.ventas.recorrido.filter((_, i) => i !== index),
-                        )
-                      }
-                    >
-                      Quitar
-                    </button>
-                  </div>
-                ))}
-                <button
-                  className="btn ghost"
-                  type="button"
-                  onClick={() =>
-                    nested("ventas", "recorrido", [
-                      ...form.ventas.recorrido,
-                      { paso: "", canal: "", cantidad: null, dato: "" },
-                    ])
-                  }
-                >
-                  Agregar etapa
-                </button>
-              </section>
-            )}
-            {questions.established &&
-              rows(
-                "procesos",
-                [
-                  ["proceso", "Proceso"],
-                  ["detalle", "Descripción o problema"],
-                ],
-                () => ({ proceso: "", detalle: "" }),
-                "Procesos",
-              )}
-            <Notes
-              label="Competidores conocidos, uno por línea"
-              value={form.competidores_conocidos.join("\n")}
-              onChange={(v) => set("competidores_conocidos", lines(v))}
-            />
           </details>
         )}
         <p role="status">{feedback}</p>

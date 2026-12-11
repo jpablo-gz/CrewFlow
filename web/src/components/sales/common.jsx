@@ -67,7 +67,7 @@ export function Lineas({ items, cambiar, moneda }) {
           <motion.li key={i.key} layout="position" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }} transition={{ duration: 0.22 }}>
             <div className="svLineaInfo">
               <b>{i.nombre}</b>
-              <span>{dinero(i.precio, moneda)}</span>
+              <span>{dinero(i.precio, moneda)} por unidad · <strong>{dinero(i.precio * i.cantidad, moneda)}</strong></span>
               {i.existencias != null && i.existencias < i.cantidad && <em>{i.existencias === 0 ? "Agotado" : `Solo hay ${i.existencias}`}</em>}
             </div>
             <div className="svPasos" role="group" aria-label={`Cantidad de ${i.nombre}`}>
@@ -106,10 +106,10 @@ export function ProductGrid({ productos, moneda, items, onPick, onEdit }) {
               }} />
           </label>
         )}
-        <button type="button" className="btn ghost" onClick={() => onEdit({})}><Plus size={16} /> Producto</button>
+        <button type="button" className="btn ghost" onClick={() => onEdit({})}><Plus size={16} /> Nuevo producto</button>
         {productos.length > 0 && (
           <button type="button" className={`btn ghost ${editando ? "on" : ""}`} aria-pressed={editando} onClick={() => setEditando(!editando)}>
-            <Pencil size={15} /> {editando ? "Terminar" : "Editar"}
+            <Pencil size={15} /> {editando ? "Terminar edición" : "Editar catálogo"}
           </button>
         )}
       </div>

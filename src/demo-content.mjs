@@ -52,26 +52,30 @@ export function simulationResult({ need = "", profile = {} }) {
   };
 }
 
-const contributions = {
-  investigador_clientes: "Define un público concreto y el problema que necesita resolver.",
-  disenador_oferta: "Presenta una oferta con un beneficio y una forma de compra claros.",
-  planificador_operaciones: "Ordena tareas por prioridad, responsable y fecha.",
-  analista_financiero: "Separa ingresos, costos de venta y gastos para revisar el margen.",
-  planificador_presupuesto: "Prioriza gastos esenciales antes de comprometer recursos.",
-  planificador_campanas: "Prueba una oferta en un canal y registra consultas y compras.",
-  creador_contenido: "Prepara un mensaje breve con una llamada a la acción.",
-  investigador_mercado: "Compara ofertas y precios de alternativas para el mismo público.",
-  prediccion_demanda: "Usa el historial semanal para anticipar compras y capacidad.",
-  ventas_conversion: "Registra el paso de consulta a compra para detectar oportunidades perdidas.",
-  fidelizacion: "Da seguimiento a la experiencia de compra y facilita la recompra.",
-  desarrollo_producto: "Valida una versión sencilla antes de ampliar la oferta.",
-  proveedores_compras: "Compara costo total, entrega y pedido mínimo antes de comprar.",
-  procesos_calidad: "Define los pasos del proceso y revisa dónde se repiten errores.",
-  metricas_negocio: "Compara ventas y costos de periodos equivalentes.",
+const work = {
+  investigador_clientes: "Definir el público y sus necesidades",
+  disenador_oferta: "Preparar la oferta y sus condiciones",
+  planificador_operaciones: "Organizar tareas, responsables y capacidad",
+  analista_financiero: "Revisar precios, costos y margen",
+  planificador_presupuesto: "Distribuir el presupuesto disponible",
+  planificador_campanas: "Preparar la promoción y el canal de venta",
+  creador_contenido: "Redactar el contenido solicitado",
+  investigador_mercado: "Comparar alternativas del mercado",
+  prediccion_demanda: "Estimar la demanda con el historial disponible",
+  ventas_conversion: "Revisar los pasos de consulta a compra",
+  fidelizacion: "Preparar el seguimiento de clientes",
+  desarrollo_producto: "Definir la propuesta de producto",
+  proveedores_compras: "Planear las compras y revisar proveedores",
+  procesos_calidad: "Revisar los pasos y bloqueos del proceso",
+  metricas_negocio: "Revisar los indicadores de la petición",
 };
 
+export function simulationTask(agentId, need = "") {
+  return `${work[agentId] || "Preparar el resultado"} para «${need.slice(0, 180)}${need.length > 180 ? "…" : ""}».`;
+}
+
 export function simulationDeliverable({ agentId, need, profile }) {
-  const resumen = contributions[agentId] || "Prioriza el trabajo que resuelve la petición.";
+  const resumen = simulationTask(agentId, need);
   return {
     resumen,
     entregable: agentId === "creador_contenido" || agentId === "analista_financiero"

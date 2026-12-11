@@ -6,7 +6,6 @@ import { hasBusinessBasics } from "../../../src/business.mjs";
 import { CATALOG } from "../lib/agents.js";
 import { autoUsadas, cancelJunta, MAX_AUTO, nombreDe, openCrew, setAuto, setCrewBusiness, startJunta, useCrew } from "../lib/crew.js";
 import { withSales } from "../lib/sales.js";
-import { useGesturesEnabled } from "../lib/motionPreference.js";
 import { timeAgo } from "../lib/store.js";
 import GesturePortrait from "./GesturePortrait.jsx";
 import "../crewroom.css";
@@ -121,7 +120,7 @@ function Acuerdo({ junta, ready, onAskTeam }) {
   );
 }
 
-function Panel({ crew, profile, ready, animado, onAskTeam, onClose }) {
+function Panel({ crew, profile, ready, onAskTeam, onClose }) {
   const { juntas, actividad, enCurso, aviso, auto } = crew;
   const [vista, setVista] = useState("junta");
   const [elegida, setElegida] = useState(null);
@@ -138,7 +137,7 @@ function Panel({ crew, profile, ready, animado, onAskTeam, onClose }) {
 
   useEffect(() => panel.current.focus({ preventScroll: true }), []);
   useEffect(() => {
-    if (live || junta?.acuerdo) hilo.current?.scrollTo({ top: hilo.current.scrollHeight, behavior: animado ? "smooth" : "auto" });
+    if (live || junta?.acuerdo) hilo.current?.scrollTo({ top: hilo.current.scrollHeight, behavior: "smooth" });
   }, [n, live, junta?.acuerdo]);
 
   const convocar = (event) => {
@@ -179,7 +178,7 @@ function Panel({ crew, profile, ready, animado, onAskTeam, onClose }) {
 
       {vista === "junta" ? (
         <>
-          <Mesa agentes={junta?.agentes ?? EQUIPO} estados={live ? junta.estados : {}} mensaje={live ? mensajes.at(-1) : null} vuela={animado} />
+          <Mesa agentes={junta?.agentes ?? EQUIPO} estados={live ? junta.estados : {}} mensaje={live ? mensajes.at(-1) : null} vuela />
           <div className="salaHilo" ref={hilo} tabIndex={0} role="region" aria-label="Conversación de la junta">
             {junta && <p className="salaMotivo">{junta.motivo}{junta.detalle ? `: ${junta.detalle}` : ""}</p>}
             {junta?.simulado && <p className="salaAviso">Junta simulada, sin IA: solo revisa qué datos hay en tu perfil.</p>}
@@ -227,7 +226,6 @@ function Panel({ crew, profile, ready, animado, onAskTeam, onClose }) {
 
 export default function CrewRoom({ profile, ready, onAskTeam }) {
   const crew = useCrew();
-  const animado = useGesturesEnabled();
   const [globo, setGlobo] = useState(null);
   const muelle = useRef(null);
   const estuvoAbierta = useRef(false);
@@ -266,11 +264,11 @@ export default function CrewRoom({ profile, ready, onAskTeam }) {
     : trabajando.length ? `${trabajando.length} trabajando`
     : "Equipo disponible";
   const ocupados = enJunta.length ? enJunta : trabajando;
-  const caras = (ocupados.length ? ocupados : ["contratista", ...EQUIPO]).slice(0, 3);
+  const caras = [...new Set([...ocupados.filter((id) => id !== "contratista"), "fidelizacion", ...EQUIPO])].slice(0, 3);
 
   return (
-    <MotionConfig reducedMotion={animado ? "never" : "always"}>
-      <div className={`sala ${animado ? "" : "quieta"}`}>
+    <MotionConfig reducedMotion="never">
+      <div className="sala">
         <p className="srOnly" role="status">{estado}. {aviso || (!enCurso && juntas[0]?.acuerdo ? "El equipo llegó a un acuerdo." : "")}</p>
         {!open && (
           <button ref={muelle} className={`salaMuelle ${ocupados.length || enCurso ? "activo" : ""}`} onClick={() => setOpen(true)} aria-expanded={false} aria-haspopup="dialog">
@@ -287,7 +285,7 @@ export default function CrewRoom({ profile, ready, onAskTeam }) {
             </motion.button>
           )}
           {open && (
-            <Panel key="panel" crew={crew} profile={profile} ready={ready} animado={animado} onClose={() => setOpen(false)}
+            <Panel key="panel" crew={crew} profile={profile} ready={ready} onClose={() => setOpen(false)}
               onAskTeam={(peticion, agente_id) => { setOpen(false); onAskTeam(peticion, agente_id); }} />
           )}
         </AnimatePresence>

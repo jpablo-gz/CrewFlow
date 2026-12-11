@@ -2,7 +2,7 @@
 import { AgentIcon } from "./ui.jsx";
 import { MODALIDADES } from "../lib/intake.js";
 
-const MASCOTA = { sucursal: "ventas_conversion", linea: "planificador_operaciones", ambas: "contratista", ninguna: "investigador_mercado" };
+const MASCOTA = { sucursal: "ventas_conversion", linea: "planificador_operaciones", ambas: "disenador_oferta", ninguna: "investigador_mercado" };
 const AYUDA = {
   sucursal: "Te activamos un punto de venta",
   linea: "Te activamos un gestor de pedidos",

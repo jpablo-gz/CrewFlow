@@ -6,7 +6,6 @@ import { Celebration, CrewLoading } from "./components/CrewStage.jsx";
 import CrewRoom from "./components/CrewRoom.jsx";
 import { logActivity, nombreDe, startJunta } from "./lib/crew.js";
 import { withSales } from "./lib/sales.js";
-import { useGesturesEnabled } from "./lib/motionPreference.js";
 import Home from "./pages/Home.jsx";
 import Missions from "./pages/Missions.jsx";
 import MissionDetail from "./pages/MissionDetail.jsx";
@@ -56,13 +55,9 @@ export default function App({ accountAction }) {
   const [mode, setMode] = useState(null);
   const request = useRef(null); // { id, controller } de la misión en curso
   const route = useRoute();
-  const moving = useGesturesEnabled();
   const [party, setParty] = useState(false);
   const endParty = useCallback(() => setParty(false), []);
 
-  useEffect(() => {
-    document.documentElement.dataset.motion = moving ? "on" : "off";
-  }, [moving]);
   useEffect(() => {
     let active = true;
     detectMode().then((result) => {
@@ -279,7 +274,7 @@ export default function App({ accountAction }) {
   };
 
   return (
-    <MotionConfig reducedMotion={moving ? "never" : "always"}>
+    <MotionConfig reducedMotion="never">
     <AnimatePresence>{party && <Celebration key="party" onDone={endParty} />}</AnimatePresence>
     <Shell
       accountAction={accountAction}

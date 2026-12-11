@@ -64,6 +64,7 @@ export default function Pos({ profile, sales, now, apply, onEdit, onSaveProduct,
     <>
       <div className="svPos">
         <section className="svProductos" aria-label="Productos">
+          <h2 className="svSectionTitle">Elige los productos</h2>
           <ProductGrid productos={productos} moneda={moneda} items={items} onPick={poner} onEdit={onEdit} />
           <VentaLibre onAdd={poner} onSaveProduct={onSaveProduct} />
           {piezas > 0 && (
@@ -75,7 +76,7 @@ export default function Pos({ profile, sales, now, apply, onEdit, onSaveProduct,
 
         <section className="card svTicket" ref={ticket} tabIndex={-1} aria-label="Ticket">
           <div className="secHead">
-            <h2>Ticket</h2>
+            <h2>Tu venta</h2>
             {items.length > 0 && <button type="button" className="svLink" onClick={limpiar}>Vaciar</button>}
           </div>
           {hecha && !items.length ? (
@@ -118,6 +119,7 @@ export default function Pos({ profile, sales, now, apply, onEdit, onSaveProduct,
                 {vuelto != null && <div className={vuelto < 0 ? "falta" : "vuelto"}><dt>{vuelto < 0 ? "Faltan" : "Cambio"}</dt><dd>{dinero(Math.abs(vuelto), moneda)}</dd></div>}
               </dl>
               {faltantes(items, productos).length > 0 && <p className="svAlerta" role="status">No alcanzan las existencias. Si cobras, quedarán en cero.</p>}
+              <h3 className="sub">Registrar cobro</h3>
               <div className="svCobrar" role="group" aria-label={`Cobrar ${dinero(t.total, moneda)} con`}>
                 {Object.entries(METODOS).map(([id, label]) => {
                   const Icono = ICONOS[id];

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, ClipboardList, Paperclip, Square, Store } from "lucide-react";
 import Background from "../components/Background.jsx";
 import CrewStage from "../components/CrewStage.jsx";
@@ -21,7 +21,6 @@ export default function Home({
   const [text, setText] = useState("");
   const [picked, setPicked] = useState(null);
   const [notice, setNotice] = useState("");
-  const [typing, setTyping] = useState(false);
   const inputRef = useRef(null);
   const homeRef = useRef(null);
   const introRef = useRef(null);
@@ -92,13 +91,6 @@ export default function Home({
     input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
     measureRef.current?.();
   }, [text, mode?.modo]);
-  // Las mascotas voltean cuando empiezas a escribir; descansan mientras sigues.
-  useEffect(() => {
-    if (!text) return;
-    setTyping(true);
-    const timer = setTimeout(() => setTyping(false), 1200);
-    return () => clearTimeout(timer);
-  }, [text]);
   const blocked = !!running;
   const canSend = ready && !blocked && text.trim().length > 0;
 
@@ -115,12 +107,7 @@ export default function Home({
         <Background />
       </div>
       <div className="homeIntro" ref={introRef}>
-        <div className="introCrew">
-          {["investigador_mercado", "contratista", "creador_contenido"].map(id =>
-            id === "contratista" ? <AgentIcon key={id} id={id} size={72} working={!!running} introduce={typing} hover /> :
-              <a key={id} href={href(`/equipo/${id}`)}><AgentIcon id={id} size={49} working={running?.estados[id] === "Activo"} introduce={typing} hover /></a>
-          )}
-        </div>
+        <img className="homeLogo" src={`${import.meta.env.BASE_URL}crewflow-mascot.webp`} width="84" height="64" alt="CrewFlow" />
         <h1>
           ¿Qué necesita tu negocio <span>hoy</span>?
         </h1>

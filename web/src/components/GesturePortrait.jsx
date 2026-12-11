@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { byId, portraitUrl } from "../lib/agents.js";
 import { GESTURES } from "../lib/gestures.js";
-import { useGesturesEnabled } from "../lib/motionPreference.js";
 
 export default function GesturePortrait({ id, size, working = false, introduce = false, replay = false, hover = false, alt }) {
   const frame = useRef(null);
@@ -11,11 +10,9 @@ export default function GesturePortrait({ id, size, working = false, introduce =
   const contractor = id === "contratista";
   const name = contractor ? "Contratista" : byId[id].nombre;
   const Tag = replay ? "button" : "span";
-  const enabled = useGesturesEnabled();
 
   useEffect(() => {
     const root = frame.current;
-    if (!enabled) return;
     let animations = [];
 
     function stop() {
@@ -63,7 +60,7 @@ export default function GesturePortrait({ id, size, working = false, introduce =
       trigger.removeEventListener("pointerenter", play);
       trigger.removeEventListener("focus", focusPlay);
     };
-  }, [gesture, working, introduce, hover, enabled]);
+  }, [gesture, working, introduce, hover]);
 
   return (
     <Tag ref={frame} className="gesturePortrait" style={{ "--portrait-size": `${size}px` }}

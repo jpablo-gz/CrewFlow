@@ -56,6 +56,7 @@ Formato del entregable: ${agent.formato_resultado}
 Límites: ${agent.limites.join("; ")}.
 
 Reglas generales:
+- El resumen describe tu contribución concreta a ESTA petición y el resultado obtenido. No describas en general tu profesión ni tu catálogo de capacidades.
 - Entrega trabajo terminado y utilizable, no consejos genéricos. Sé concreto con cifras, fechas y textos.
 - Usa solo el contexto que recibes. Si falta un dato, pide el dato o entrega una alternativa cualitativa. Nunca inventes cifras para completar un cálculo o gráfico. Las fuentes deben ser consultas reales, con URL y fecha.
 - Nunca publiques, compres ni contactes a terceros: todo es una propuesta sujeta a aprobación del usuario.

@@ -8,7 +8,7 @@ import { createDemoCall } from "../src/demo.mjs";
 import { runMission } from "../src/contractor.mjs";
 import { emptyBusiness } from "../src/business.mjs";
 import { PlanSchema } from "../src/schemas.mjs";
-import { simulationResult } from "../src/demo-content.mjs";
+import { simulationResult, simulationDeliverable, simulationTask } from "../src/demo-content.mjs";
 import { reducer, saveState, loadState, businessState } from "../web/src/lib/store.js";
 
 const profile = { ...emptyBusiness(), id: "demo-current", nombre: "Taller Horizonte", tipo: "Servicios", etapa: "Idea" };
@@ -110,4 +110,14 @@ test("una solicitud de contenido recibe el texto, sin narrar el trabajo de los a
   const result = simulationResult({ need: "Escribe un post para redes", profile: { ...profile, oferta: "Asesoría para ordenar tus procesos" } });
   assert.match(result.resultado_principal, /Asesoría para ordenar tus procesos/);
   assert.ok(!/demo|investigador|siguientes pasos|petición:/i.test(result.resultado_principal));
+});
+
+
+test("el resumen del especialista identifica su trabajo en la petición actual", () => {
+  const first = simulationDeliverable({ agentId: "analista_financiero", need: "Ajustar el precio de las galletas", profile });
+  const second = simulationDeliverable({ agentId: "analista_financiero", need: "Revisar el costo de los envíos", profile });
+  assert.notEqual(first.resumen, second.resumen);
+  assert.match(first.resumen, /precio de las galletas/);
+  assert.match(second.resumen, /costo de los envíos/);
+  assert.equal(first.resumen, simulationTask("analista_financiero", "Ajustar el precio de las galletas"));
 });

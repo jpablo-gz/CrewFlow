@@ -121,8 +121,6 @@
 .svVentas .anulada > :not(.svAcciones) { text-decoration: line-through; color: var(--faint); }
 
 /* Pedidos */
-.svTabs { display: none; }
-.svTablero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .svColumna { display: grid; gap: 10px; padding: 12px; border-radius: 20px; background: #eef2f9; min-width: 0; }
 .svColumna h2 { display: flex; justify-content: space-between; margin: 2px 6px; font-size: 14px; font-weight: 600; }
 .svColumna h2 span { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -165,11 +163,7 @@
 .svCosto p { margin: 0; font-size: 14px; font-weight: 500; }
 .svCosto .svDos { grid-column: 1 / -1; }
 @keyframes svAbrir { from { opacity: 0; transform: translateY(16px) scale(.98); } }
-.svQuieto *, .svQuieto { animation: none !important; transition: none !important; }
 
-@media (max-width: 1180px) {
-  .svTablero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 960px) {
   .svPos { grid-template-columns: minmax(0, 1fr); }
   .svTicket { position: static; max-height: none; }
@@ -186,10 +180,6 @@
   .svKpis div { padding: 12px 10px; }
   .svVentas li { grid-template-columns: auto minmax(0, 1fr) auto; padding: 8px 0; }
   .svVentas .svAcciones { grid-column: 1 / -1; }
-  .svTabs { display: flex; gap: 6px; margin-inline: -16px; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; }
-  .svTabs button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: #fff; font-size: 13.5px; font-weight: 500; color: var(--muted); }
-  .svTabs button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
-  .svTablero { grid-template-columns: minmax(0, 1fr); }
   .svColumna:not(.ver) { display: none; }
   .svColumna.cancelado { grid-template-columns: minmax(0, 1fr); }
   .svColumna h2 { display: none; }
@@ -208,3 +198,30 @@
   .svImpreso td:last-child { text-align: right; white-space: nowrap; padding-left: 8px; }
   .svImpreso .total td { border-top: 1px dashed #000; font-weight: 700; font-size: 14px; }
 }
+
+/* Una tarea a la vez: catálogo, venta y pedidos con jerarquía clara. */
+.svSectionTitle { font-size: 18px; margin: 0; font-weight: 600; }
+.svInsights { border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+.svInsights > summary { cursor: pointer; font-size: 14px; font-weight: 500; }
+.svInsights .svEquipo { margin-top: 16px; }
+.svTicket .secHead h2 { font-size: 20px; }
+.svLineaInfo > span { line-height: 1.6; }
+.svLineaInfo strong { color: var(--ink); font-weight: 600; }
+.svGrid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.svTile { min-height: 150px; gap: 10px; }
+.svTile > b { font-size: 16px; line-height: 1.4; }
+.svTile .svPrecio { font-size: 18px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.svTabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.svTabs button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); font: inherit; font-size: 14px; }
+.svTabs button b { margin-left: 8px; }
+.svTabs button.on { background: var(--primary-soft); border-color: #b2ccff; color: var(--primary-ink); }
+.svTablero { display: block; }
+.svColumna { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); padding: 16px; gap: 16px; border-radius: 14px; }
+.svColumna > h2, .svColumna > .svVacia { grid-column: 1 / -1; }
+.svPedido { padding: 18px; gap: 14px; }
+.svPedido header b { font-size: 17px; }
+.svItems { display: grid; gap: 6px; font-size: 15px; line-height: 1.5; }
+.svDatos { font-size: 14px; line-height: 1.5; }
+.svPago > b { font-size: 20px; }
+.svPedido footer { border-top: 1px solid var(--line); padding-top: 12px; }
+@media (max-width: 720px) { .svTabs { margin: 0; padding: 0; } .svGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .svColumna { padding: 12px; } }

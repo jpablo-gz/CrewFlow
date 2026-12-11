@@ -10,9 +10,8 @@ import Pos from "../components/sales/Pos.jsx";
 import { ProductForm } from "../components/sales/common.jsx";
 import { byId, COLORS } from "../lib/agents.js";
 import { logActivity, openCrew } from "../lib/crew.js";
-import { useGesturesEnabled } from "../lib/motionPreference.js";
 import { loadProfile } from "../lib/profile.js";
-import { alertasDeHoy, avisos, cambio, dinero, guardarAlertas, idProducto, loadSales, loQueSabe, METODOS, salesKey, saveSales, totales } from "../lib/sales.js";
+import { alertasDeHoy, avisos, cambio, dinero, guardarAlertas, idProducto, loadSales, METODOS, salesKey, saveSales, totales } from "../lib/sales.js";
 import "../sales.css";
 
 const VISTAS = { sucursal: ["pos"], linea: ["pedidos"], ambas: ["pos", "pedidos"] };
@@ -20,12 +19,11 @@ const NOMBRE = { pos: "Punto de venta", pedidos: "Pedidos" };
 const ICONO = { pos: Store, pedidos: ClipboardList };
 
 export default function Sales({ vista, profile, onSaveProfile, onAskTeam, onMeet }) {
-  const enabled = useGesturesEnabled();
   const [preguntando, setPreguntando] = useState(false);
   const vistas = VISTAS[profile.modalidad];
   return (
-    <MotionConfig reducedMotion={enabled ? "never" : "always"}>
-      <Page className={`sales ${enabled ? "" : "svQuieto"}`}>
+    <MotionConfig reducedMotion="never">
+      <Page className="sales">
         {!vistas || preguntando ? (
           <Modalidad profile={profile} onSave={(modalidad) => { onSaveProfile({ ...profile, modalidad }); setPreguntando(false); }} />
         ) : (
@@ -129,7 +127,6 @@ function Mostrador({ vistas, inicial, profile, onSaveProfile, onAskTeam, onMeet,
   };
 
   const equipo = avisos(profile, sales, now);
-  const sabe = loQueSabe(profile, sales, now);
 
   // Un aviso urgente reúne al equipo una sola vez por pedido o producto y día.
   useEffect(() => {
@@ -164,7 +161,7 @@ function Mostrador({ vistas, inicial, profile, onSaveProfile, onAskTeam, onMeet,
       {danados > 0 && <p className="configNotice" role="status">Encontramos registros de ventas dañados. Guardamos una copia y seguimos con los que se pueden leer.</p>}
 
       {equipo.length > 0 && (
-        <section className="svEquipo" aria-label="Lo que ve tu equipo">
+        <details className="svInsights" open><summary>Observaciones del equipo ({equipo.length})</summary><section className="svEquipo" aria-label="Lo que ve tu equipo">
           {equipo.map((a) => (
             <motion.article key={a.agente} layout="position" className="svVe" style={{ "--c": COLORS[a.agente] }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
               <GesturePortrait key={a.texto} id={a.agente} size={72} introduce alt="" />
@@ -175,14 +172,9 @@ function Mostrador({ vistas, inicial, profile, onSaveProfile, onAskTeam, onMeet,
               </div>
             </motion.article>
           ))}
-        </section>
+        </section></details>
       )}
-      {sabe.hechos.length > 0 && (
-        <p className="svSabe">
-          <span>Tu equipo ya cuenta con: {sabe.hechos.join(" · ")}</span>
-          {sabe.sinCosto.length > 0 && <button type="button" className="svLink" onClick={() => setProducto(sabe.sinCosto[0])}>Agregar costo</button>}
-        </p>
-      )}
+
 
       {vista === "pos" ? <Pos {...comunes} onPrint={imprimir} onClose={cerrar} /> : <Orders {...comunes} />}
       {producto && <ProductForm producto={producto} onClose={() => setProducto(null)} onSave={saveProduct} />}

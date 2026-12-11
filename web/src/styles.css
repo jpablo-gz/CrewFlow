@@ -86,7 +86,6 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .node.result { background: linear-gradient(180deg, #fff, var(--bg-2)); }
 .node.result.done { border-color: #c7d7fe; box-shadow: 0 0 0 4px rgba(40, 100, 220, 0.08), var(--shadow-lg); }
 .node.extra { border-style: dashed; }
-.shimmer { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; background: linear-gradient(100deg, transparent 35%, rgba(40, 100, 220, 0.06) 50%, transparent 65%); background-size: 220% 100%; animation: shimmer 2.8s linear infinite; }
 @keyframes shimmer { from { background-position: 160% 0; } to { background-position: -60% 0; } }
 
 .edge { stroke: #d0d5dd; stroke-width: 1.5; fill: none; transition: stroke .8s var(--ease); }
@@ -459,7 +458,7 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 
 /* Movimiento reducido: fondo estático y sin animaciones continuas */
 @media (prefers-reduced-motion: reduce) {
-  .blob, .node, .missionResult, .diagramSummary, .shimmer, .edge.flowing, .dots i, .node.active .dot, .status.active i, .skeleton i { animation: none !important; }
+  .blob, .node, .missionResult, .edge.flowing, .dots i, .node.active .dot, .status.active i, .skeleton i { animation: none !important; }
   .pulse { display: none; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }
@@ -509,10 +508,6 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 .missionRequest { margin-bottom: 28px; }
 .missionPrompt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .missionDiagram { position: relative; height: 340px; border: 1px solid var(--line); border-radius: 14px; background-color: var(--bg-2); background-image: radial-gradient(#dfe4ec 1px, transparent 1px); background-size: 18px 18px; overflow: hidden; }
-.diagramSummary { position: absolute; right: 16px; bottom: 16px; z-index: 7; width: min(320px, calc(100% - 32px)); padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: var(--shadow-lg); font-size: 13px; }
-.diagramSummary > div { display: flex; gap: 12px; justify-content: space-between; align-items: start; }
-.diagramSummary p { margin: 8px 0 0; color: var(--muted); }
-.diagramSummary small { display: block; margin-top: 8px; color: var(--primary-ink); }
 .diagramError { position: absolute; inset: auto 16px 16px; z-index: 8; padding: 12px 16px; background: var(--err-soft); border: 1px solid #fecdca; border-radius: 12px; }
 .diagramError p { margin: 0 0 8px; }
 .missionResult { width: 100%; margin-top: 28px; animation: resultEnter .7s cubic-bezier(.22,1,.36,1) .45s both; }
@@ -520,5 +515,23 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 .missionOutput h3 { font-size: 18px; margin: 0 0 18px; }
 .missionOutput .md { font-size: 15px; line-height: 1.75; }
 @keyframes resultEnter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-.diagramSummary { animation: nodeEnter .2s ease-out; }
 @media (max-width: 760px) { .missionWorkspace { padding: 16px 12px 32px; } .missionDiagram { height: 280px; } .missionOutput { min-height: 280px; } }
+
+/* Detalle contextual, únicamente al seleccionar un nodo. */
+.agentPopover { position: fixed; z-index: 100; width: min(340px, calc(100vw - 24px)); max-height: min(320px, calc(100dvh - 24px)); overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-lg); color: var(--ink); font-size: 14px; line-height: 1.5; }
+.agentPopover header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.agentPopover header button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 7px; }
+.agentPopover p { margin: 12px 0 0; overflow-wrap: anywhere; }
+.agentPopover .agentOutcome { color: var(--muted); }
+.homeLogo { display: block; object-fit: contain; margin: 0 auto 16px; }
+.businessForm { width: 100%; max-width: 1040px; }
+.businessForm .formGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: start; }
+.businessForm .formField { min-width: 0; gap: 8px; margin-block: 12px; }
+.businessForm .formField > span { font-size: 14px; font-weight: 500; line-height: 1.4; }
+.businessForm input:not([type="radio"], [type="checkbox"]), .businessForm select { min-height: 46px; font-size: 16px; }
+.businessForm textarea { min-height: 84px; max-height: 240px; font-size: 16px; line-height: 1.5; resize: vertical; }
+.businessForm .formRows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: end; }
+.businessForm .formRows > button { justify-self: start; margin-bottom: 12px; }
+.businessForm > .disclosure { padding: 18px 22px; }
+.businessForm > .disclosure > summary { padding: 0; }
+.businessForm .selectField { min-width: 0; }

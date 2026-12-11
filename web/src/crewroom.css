@@ -96,5 +96,3 @@
   .page:not(.home) { padding-bottom: 104px; }
 }
 @media (max-height: 560px) { .salaMesa { display: none; } }
-
-.sala.quieta *, .sala.quieta *::before, .sala.quieta *::after { animation: none !important; transition: none !important; }

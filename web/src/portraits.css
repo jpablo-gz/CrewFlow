@@ -20,9 +20,6 @@
   font: 750 .85rem/1.1 var(--sans);
   opacity: 0;
 }
-.gesturePreference { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-.gesturePreference select { padding: 8px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; }
 .introCrew { display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
-.introCrew a { display: inline-flex; border-radius: 12px; }
 .contributorPortraits { align-items: center; gap: 4px; margin-block: 4px; }
 .agentCard .gesturePortrait { justify-self: start; }

@@ -5,7 +5,6 @@ import { motion } from "motion/react";
 import { Check, FileText } from "lucide-react";
 import { AgentIcon } from "./ui.jsx";
 import { CATALOG, portraitUrl, SHORT } from "../lib/agents.js";
-import { useGesturesEnabled } from "../lib/motionPreference.js";
 
 const CENTER = { x: 50, y: 48 };
 // Media casilla de desfase: así nadie queda justo encima del Contratista.
@@ -64,12 +63,11 @@ function Actor({ id, state = "idle", says, size, slot, order = 0, gather, celebr
 }
 
 export default function CrewStage({ variant = "ring", lead, cast, flights = [], label, gather, celebrate, size = 64, className = "" }) {
-  const moving = useGesturesEnabled();
   const ring = variant === "ring";
   // En el escenario habla uno a la vez, junto al Contratista: así los globos nunca se enciman.
   const speakers = ring ? cast.filter((c) => c.says) : [];
   const [turn, setTurn] = useState(0);
-  const rotating = moving && speakers.length > 1;
+  const rotating = speakers.length > 1;
   useEffect(() => {
     if (!rotating) return;
     const timer = setInterval(() => setTurn((t) => t + 1), 2600);
@@ -92,7 +90,7 @@ export default function CrewStage({ variant = "ring", lead, cast, flights = [], 
         </>
       )}
       {speaker && <Bubble key={speaker.id + speaker.says} id={speaker.id} className="castBubble">{speaker.says}</Bubble>}
-      {moving && flights.map(({ id, from, to, delay = 0 }) => {
+      {flights.map(({ id, from, to, delay = 0 }) => {
         const a = slotOf(from), b = slotOf(to);
         return (
           <motion.span

@@ -1,20 +1,19 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { simulationTask } from "../../../src/demo-content.mjs";
+import AgentPopover from "../components/AgentPopover.jsx";
 import CrewStage, { CrewLoading } from "../components/CrewStage.jsx";
 import TeamTalk from "../components/TeamTalk.jsx";
 import { AgentIcon, contributorsOf, Empty, Page } from "../components/ui.jsx";
 import { ResultBody } from "../components/MissionViews.jsx";
-import { byId, CATALOG, statusKey, STATUS_LABEL } from "../lib/agents.js";
-import { agentBubble, consulted, effective, teamLevels } from "../lib/store.js";
+import { byId, CATALOG } from "../lib/agents.js";
+import { effective, teamLevels } from "../lib/store.js";
 import { href } from "../lib/router.js";
-import { useGesturesEnabled } from "../lib/motionPreference.js";
 const loadCanvas = () => import("../components/FlowCanvas.jsx");
 const FlowCanvas = lazy(loadCanvas);
 
 // Todas las mascotas esperan; al llegar el plan se ve a quién eligió el Contratista.
 function useChoosing(m) {
   const waiting = !!m && !m.plan && ["preparing", "running"].includes(m.phase);
-  const moving = useGesturesEnabled();
   const [shown, setShown] = useState(waiting);
   useEffect(() => {
     if (waiting) {
@@ -22,9 +21,9 @@ function useChoosing(m) {
       void loadCanvas().catch(() => {});
       return;
     }
-    const timer = setTimeout(() => setShown(false), moving ? 1500 : 0);
+    const timer = setTimeout(() => setShown(false), 1500);
     return () => clearTimeout(timer);
-  }, [waiting, moving]);
+  }, [waiting]);
   return shown && (waiting || !!m?.plan);
 }
 
@@ -45,7 +44,7 @@ function ChoosingStage({ m }) {
 
 export default function MissionDetail({ m, onRetry }) {
   const [selected, setSelected] = useState(null);
-  const [hovered, setHovered] = useState(null);
+  const closePopover = useCallback(() => setSelected(null), []);
   const choosing = useChoosing(m);
   const view = useMemo(() => m && { ...m, ...effective(m) }, [m]);
   if (!m)
@@ -62,7 +61,7 @@ export default function MissionDetail({ m, onRetry }) {
         />
       </Page>
     );
-  const id = hovered || selected;
+  const id = selected?.id;
   const task = m.team.find((entry) => entry.agente_id === id);
   const output = m.entregables[id];
   const title =
@@ -71,16 +70,6 @@ export default function MissionDetail({ m, onRetry }) {
       : id === "resultado"
         ? "Resultado integrado"
         : byId[id]?.nombre;
-  const summary =
-    id === "contratista"
-      ? m.plan?.interpretacion ||
-        "Revisando el negocio y eligiendo especialistas."
-      : id === "resultado"
-        ? m.final?.titulo || "El Contratista reunirá los resultados del equipo."
-        : output?.resumen ||
-          (view.estados[id] === "Activo"
-            ? "Realizando la tarea asignada."
-            : "La tarea comenzará cuando estén listos sus insumos.");
   // Filas del diagrama en escritorio y en celular (tres por fila): de ahí sale su alto.
   const perLevel = {};
   for (const l of Object.values(teamLevels(m.team))) perLevel[l] = (perLevel[l] || 0) + 1;
@@ -89,7 +78,6 @@ export default function MissionDetail({ m, onRetry }) {
     "--rows": Math.max(1, ...counts),
     "--vrows": 2 + Math.max(1, counts.reduce((sum, n) => sum + Math.ceil(n / 3), 0)),
   };
-  const working = m.team.filter((t) => view.estados[t.agente_id] === "Activo");
   return (
     <Page className="missionWorkspace">
       <section className="missionRequest" aria-labelledby="request-title">
@@ -103,53 +91,14 @@ export default function MissionDetail({ m, onRetry }) {
             {choosing ? <ChoosingStage m={m} /> : <FlowCanvas
               mission={view}
               hasPlan={!!m.plan}
-              selected={selected}
-              onSelect={(next) => {
-                setSelected(next === selected ? null : next);
-                setHovered(null);
-              }}
-              onHover={setHovered}
+              selected={id}
+              onSelect={(next, point) => setSelected(next ? { id: next, ...point } : null)}
             />}
           </Suspense>
         </div>
-        <aside className="diagramSummary below" aria-live="polite">
-          {id ? (
-            <>
-              {id !== "resultado" && <AgentIcon id={id} size={48} working={view.estados[id] === "Activo"} alt="" />}
-              <div>
-                <strong>{title}</strong> {task && <small>{STATUS_LABEL[statusKey(view.estados[id])]}</small>}
-                <p>{summary}</p>
-                {m.documentos?.[id]?.length > 0 && <small>{consulted(m.documentos[id])}</small>}
-              </div>
-              {selected && (
-                <button
-                  onClick={() => {
-                    setSelected(null);
-                    setHovered(null);
-                  }}
-                  className="iconButton"
-                  aria-label="Cerrar resumen"
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </>
-          ) : (
-            <div>
-              <p>Elige a un agente para ver qué hace.</p>
-              {working.length > 0 && (
-                <ul className="nowList">
-                  {working.map((t) => (
-                    <li key={t.agente_id}>
-                      <AgentIcon id={t.agente_id} size={36} alt="" />
-                      <span>{agentBubble(view, t.agente_id)?.text || t.mision}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </aside>
+        {selected && <AgentPopover anchor={selected} title={title} task={task && (m.modo === "demo" ? simulationTask(id, m.need) : task.mision)}
+          summary={(task && m.modo === "demo" ? null : output?.resumen) || (id === "contratista" ? m.plan?.interpretacion : id === "resultado" ? m.final?.titulo : output ? "" : "El resultado aparecerá al terminar esta tarea.")}
+          onClose={closePopover} />}
           {["error", "canceled"].includes(m.phase) && (
             <div className="diagramError" role="alert">
               <AgentIcon id="contratista" size={56} alt="" />

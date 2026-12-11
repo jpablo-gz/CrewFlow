@@ -80,3 +80,13 @@ npm run build
 ```
 
 El catálogo está en `src/catalog.mjs`, el flujo en `src/contractor.mjs`, el contrato del negocio en `src/business.mjs`, los cálculos en `src/finance.mjs` y `src/analytics.mjs`, la lectura de archivos en `src/files.mjs`, el índice en `src/library.mjs`, las juntas en `src/junta.mjs` y la interfaz en `web/src`. La marca y el avatar del Contratista usan una copia WebP optimizada de `web/public/crewflow-mascot.png`. El original se conserva.
+
+## Interfaz simplificada
+
+Equipo conserva nombres, descripción y color de cada especialista, sin etiquetas de estado ni selector de gestos. Los gestos están activos de forma predeterminada. El inicio muestra únicamente el logo sobre la pregunta.
+
+Los nodos del diagrama abren su tarea concreta y resultado junto al punto de clic; se cierran con Escape, al pulsar fuera o al desplazar la página. No hay panel inferior permanente. El diagrama usa conexiones discretas y una sola señal de progreso.
+
+Punto de venta separa catálogo, cantidades, total y registro del cobro. Pedidos muestra un estado por vez con contadores y tarjetas legibles. Las observaciones del equipo aparecen abiertas por defecto y se pueden plegar. El formulario de Negocio prioriza nombre, sector, etapa y oferta, dejando el contexto y la operación como información opcional. Los datos avanzados previamente guardados se conservan.
+
+Estos componentes se comparten entre las demos y las cuentas con IA configurada.

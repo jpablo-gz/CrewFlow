@@ -3,7 +3,7 @@
 // configure el usuario. La simulación se identifica en la navegación y metadatos.
 import { catalog, byId } from "./catalog.mjs";
 import { PlanSchema, DeliverableSchema, IntegrationSchema } from "./schemas.mjs";
-import { simulationResult, simulationDeliverable } from "./demo-content.mjs";
+import { simulationResult, simulationDeliverable, simulationTask } from "./demo-content.mjs";
 
 const lower = (s) => (s || "").toLowerCase();
 
@@ -37,7 +37,7 @@ function demoPlan({ need }) {
   const equipo = [];
   const add = (id, deps = []) => {
     if (equipo.length >= 5 || equipo.some((m) => m.agente_id === id)) return;
-    equipo.push({ agente_id: id, mision: `${byId[id].proposito} Aplicado a: "${need.slice(0, 140)}"`, entregable_esperado: byId[id].formato_resultado, depende_de: deps });
+    equipo.push({ agente_id: id, mision: simulationTask(id, need), entregable_esperado: byId[id].formato_resultado, depende_de: deps });
   };
   if (SALES.test(text)) {
     add("analista_financiero");

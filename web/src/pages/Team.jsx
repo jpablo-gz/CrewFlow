@@ -16,22 +16,13 @@ import {
   STATUS_LABEL,
 } from "../lib/agents.js";
 import { href } from "../lib/router.js";
-import { useGesturePreference, setGesturePreference } from "../lib/motionPreference.js";
 import { agentStatus, agentTasks, timeAgo } from "../lib/store.js";
 
 export default function Team({ state }) {
-  const preference = useGesturePreference();
   return (
     <Page>
       <PageHeader
         title="Equipo"
-        actions={<label className="gesturePreference">Gestos
-          <select value={preference} onChange={e => setGesturePreference(e.target.value)}>
-            <option value="system">Según el sistema</option>
-            <option value="on">Activados</option>
-            <option value="off">Desactivados</option>
-          </select>
-        </label>}
         sub="15 sub-agentes especializados en tareas específicas para ayudarte en tu negocio"
       />
       <div className="areaGroups">
@@ -56,7 +47,6 @@ export default function Team({ state }) {
                     <b>{a.nombre}</b>
                     <span>{a.proposito}</span>
                   </span>
-                  {status.k !== "idle" && <StatusPill k={status.k}>{status.label}</StatusPill>}
                 </a>;
               })}
             </div>

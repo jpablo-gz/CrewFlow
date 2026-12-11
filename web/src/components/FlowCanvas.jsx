@@ -1,5 +1,5 @@
 import { AgentIcon } from "./ui.jsx";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -13,18 +13,16 @@ import "@xyflow/react/dist/base.css";
 import { Check } from "lucide-react";
 import {
   COLORS,
-  portraitUrl,
   SHORT,
   statusKey,
   STATUS_LABEL,
 } from "../lib/agents.js";
-import { useGesturesEnabled } from "../lib/motionPreference.js";
-import { agentBubble, currentReviews, teamLevels } from "../lib/store.js";
+import { currentReviews, teamLevels } from "../lib/store.js";
 
 const NODE_W = 136;
 const NODE_H = 140;
 const COL = NODE_W + 54;
-const ROW = NODE_H + 56; // el hueco es para los globos
+const ROW = NODE_H + 32;
 // En celular el equipo baja por la pantalla, hasta tres por fila.
 const V_COL = NODE_W + 10;
 const V_ROW = NODE_H + 40;
@@ -49,11 +47,6 @@ const AgentNode = memo(({ data }) => {
       style={{ "--c": COLORS[data.id], "--node-delay": `${data.delay || 0}s` }}
     >
       <Handle type="target" position={data.vertical ? Position.Top : Position.Left} />
-      {data.bubble && (
-        <span key={data.bubble.text} className={`nodeBubble ${data.bubble.tone}`}>
-          <span>{data.bubble.text}</span>
-        </span>
-      )}
       <span className="ring">
         <span className="iconWrap">
           <AgentIcon id={data.id} size={72} working={k === "active"} introduce={data.kind === "extra"} alt="" />
@@ -72,38 +65,12 @@ const AgentNode = memo(({ data }) => {
           {data.sub}
         </em>
       </span>
-      {k === "active" && <span className="shimmer" />}
       <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} />
     </div>
   );
 });
 
 // ---------- Aristas ----------
-// Lleva el trabajo (o el comentario) de un agente al siguiente, una sola vez.
-function Courier({ from, path, onDone }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    line.setAttribute("d", path);
-    const total = line.getTotalLength();
-    const frames = Array.from({ length: 17 }, (_, i) => {
-      const p = line.getPointAtLength((total * i) / 16);
-      return { transform: `translate(${p.x}px, ${p.y}px)`, opacity: i === 0 || i === 16 ? 0 : 1 };
-    });
-    const trip = ref.current.animate(frames, { duration: 1000, easing: "ease-in-out" });
-    trip.onfinish = onDone;
-    return () => trip.cancel();
-    // Un viaje por montaje: no se reinicia si el diagrama se reacomoda.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return (
-    <g ref={ref} opacity="0" className="courier" aria-hidden="true">
-      <circle r="17" />
-      <image href={from === "contratista" ? `${import.meta.env.BASE_URL}crewflow-mascot.webp` : portraitUrl(from)} x="-14" y="-14" width="28" height="28" />
-    </g>
-  );
-}
-
 function FlowEdge({
   id,
   sourceX,
@@ -124,20 +91,9 @@ function FlowEdge({
     curvature: 0.35,
   });
   const k = data?.state || "idle";
-  const moving = useGesturesEnabled();
-  const delivered = !!data?.delivered;
-  // Una entrega previa a abrir la pantalla no viaja; una revisión sí, al aparecer.
-  const before = useRef(delivered && !data.review);
-  const [trip, setTrip] = useState(false);
-  useEffect(() => {
-    if (delivered && !before.current) setTrip(true);
-    before.current = delivered;
-  }, [delivered]);
-  const endTrip = useCallback(() => setTrip(false), []);
   return (
     <>
       <BaseEdge id={id} path={path} className={`edge ${k}`} />
-      {trip && moving && <Courier from={data.from} path={path} onDone={endTrip} />}
       {k === "flowing" && (
         <circle r="3" className="pulse">
           <animateMotion dur="1.6s" repeatCount="indefinite" path={path} />
@@ -152,8 +108,7 @@ const edgeTypes = { flow: FlowEdge };
 
 // ---------- Layout por niveles de dependencia ----------
 function layout(mission, hasPlan, selected, vertical) {
-  const { team, estados, contractor, final, entregables } = mission;
-  const delivered = (id) => !!entregables[id] && !entregables[id].error;
+  const { team, estados, contractor, final } = mission;
   const level = teamLevels(team);
   const maxL = Math.max(1, ...Object.values(level));
   const cols = {};
@@ -187,7 +142,6 @@ function layout(mission, hasPlan, selected, vertical) {
         sub: hubSub,
         status: hubStatus,
         kind: "hub",
-        bubble: agentBubble(mission, "contratista"),
         selected: selected === "contratista",
       },
     },
@@ -247,7 +201,6 @@ function layout(mission, hasPlan, selected, vertical) {
           status: k,
           kind: member?.refuerzo ? "extra" : "",
           delay: 0.08 * i,
-          bubble: agentBubble(mission, id),
           selected: selected === id,
         },
       });
@@ -268,8 +221,6 @@ function layout(mission, hasPlan, selected, vertical) {
         target: m.agente_id,
         type: "flow",
         data: {
-          from: src,
-          delivered: delivered(src),
           state:
             k === "active"
               ? "flowing"
@@ -316,8 +267,6 @@ function layout(mission, hasPlan, selected, vertical) {
         target: "resultado",
         type: "flow",
         data: {
-          from: m.agente_id,
-          delivered: delivered(m.agente_id),
           state:
             rk === "active"
               ? "flowing"
@@ -342,10 +291,7 @@ function layout(mission, hasPlan, selected, vertical) {
       type: "flow",
       data: {
         state: review.veredicto === "pide_cambio" ? "review change" : "review ok",
-        from: review.de,
-        review: true,
         arc,
-        delivered: true,
       },
     });
   }
@@ -377,8 +323,7 @@ function viewportFor(nodes, w, h, vertical) {
     ys = nodes.map((n) => n.position.y);
   const minX = Math.min(...xs),
     maxX = Math.max(...xs) + NODE_W;
-  // Deja lugar para los globos, que salen por arriba de cada nodo.
-  const minY = Math.min(...ys) - (vertical ? 0 : 48),
+  const minY = Math.min(...ys),
     maxY = Math.max(...ys) + NODE_H;
   const pad = 18;
   const zoom = Math.max(
@@ -393,7 +338,6 @@ function Canvas({
   hasPlan,
   selected,
   onSelect,
-  onHover,
 }) {
   const vertical = useVertical();
   const { nodes, edges } = useMemo(
@@ -443,11 +387,6 @@ function Canvas({
     <div
       ref={box}
       className="flow"
-      onFocusCapture={(event) => {
-        const node = event.target.closest("[data-id]");
-        if (node) onHover?.(node.dataset.id);
-      }}
-      onBlurCapture={() => onHover?.(null)}
     >
       <ReactFlow
         key={vertical ? "v" : "h"}
@@ -459,9 +398,10 @@ function Canvas({
         nodesConnectable={false}
         elementsSelectable={false}
         onInit={fit}
-        onNodeClick={(_, n) => onSelect(n.id)}
-        onNodeMouseEnter={(_, n) => onHover?.(n.id)}
-        onNodeMouseLeave={() => onHover?.(null)}
+        onNodeClick={(event, n) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          onSelect(n.id, { x: event.clientX || box.right, y: event.clientY || box.top });
+        }}
         onPaneClick={() => onSelect(null)}
         // El diagrama siempre cabe completo: la rueda y el dedo mueven la página.
         zoomOnScroll={false}
