@@ -182,9 +182,9 @@ export async function runMission({
   const equipo = [...plan.equipo];
   let refuerzos = 0;
 
-  const buscarDocumentos = (m) => {
+  const buscarDocumentos = async (m) => {
     try {
-      return buscar?.(`${m.mision} ${need}`) ?? [];
+      return (await buscar?.(`${m.mision} ${need}`)) ?? [];
     } catch (err) {
       console.error(err);
       return [];
@@ -255,7 +255,7 @@ export async function runMission({
       entregable: resultados[d].entregable,
       error: resultados[d].error,
     }));
-    const fragmentos = buscarDocumentos(m);
+    const fragmentos = await buscarDocumentos(m);
     if (fragmentos.length) {
       const fuentes = fragmentos.map(({ archivo, lugar }) => ({ archivo, lugar }));
       emit("documentos", {

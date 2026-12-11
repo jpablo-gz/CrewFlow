@@ -14,6 +14,9 @@ async function request(path, businessId, options) {
     if (options?.signal?.aborted) throw error;
     throw new Error(SIN_CONEXION);
   }
+  // Vercel rechaza cuerpos de más de 4.5 MB con su propia respuesta, en inglés.
+  if (res.status === 413 && res.headers.has("x-vercel-error"))
+    throw new Error("El archivo pesa más de 4 MB, el máximo en este servidor.");
   if (!res.ok) throw new Error((await res.text()) || SIN_CONEXION);
   return res;
 }

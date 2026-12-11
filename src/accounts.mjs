@@ -4,22 +4,37 @@ import { promisify } from "node:util";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { neon } from "@neondatabase/serverless";
 
 const derive = promisify(scrypt);
 const digest = value => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
 const week = 7 * 24 * 3600;
-let db;
+const SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,hash TEXT NOT NULL,recovery TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account TEXT NOT NULL REFERENCES accounts(id),expires BIGINT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS workspace(account TEXT NOT NULL REFERENCES accounts(id),key TEXT NOT NULL,value TEXT NOT NULL,version INTEGER NOT NULL,PRIMARY KEY(account,key))",
+];
+// Con DATABASE_URL (Neon en Vercel) usa Postgres; sin ella, el archivo SQLite local.
+const pg = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL, { fullResults: true }) : null;
+let db, ready;
 function database() {
   if (db) return db;
   const path = process.env.CREWFLOW_AUTH_DB || fileURLToPath(new URL("../data/accounts.sqlite", import.meta.url));
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   db = new DatabaseSync(path);
-  db.exec(`PRAGMA foreign_keys=ON;
-    CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,hash TEXT NOT NULL,recovery TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account TEXT NOT NULL REFERENCES accounts(id),expires INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS workspace(account TEXT NOT NULL REFERENCES accounts(id),key TEXT NOT NULL,value TEXT NOT NULL,version INTEGER NOT NULL,PRIMARY KEY(account,key));`);
+  db.exec(`PRAGMA foreign_keys=ON;${SCHEMA.join(";")};`);
   return db;
+}
+// Mismo SQL con ? en ambas bases. En SQLite responde al instante (sirve dentro de BEGIN…COMMIT); en Postgres es una promesa.
+function q(text,...params) {
+  if(!pg) {
+    const st=database().prepare(text);
+    return /^SELECT/.test(text) ? {rows:st.all(...params)} : {changes:st.run(...params).changes};
+  }
+  ready??=pg.transaction(SCHEMA.map(s=>pg.query(s))).catch(err=>{ready=null; throw err;});
+  let n=0;
+  return ready.then(()=>pg.query(text.replace(/\?/g,()=>"$"+ ++n),params)).then(r=>({rows:r.rows,changes:r.rowCount}));
 }
 
 function respond(res,status,value) {
@@ -28,18 +43,19 @@ function respond(res,status,value) {
 }
 const publicUser = ({id,email,name}) => ({id,email,name});
 const tokenOf = req => /(?:^|;\s*)crewflow_session=([\w-]{43})(?:;|$)/.exec(req.headers.cookie || "")?.[1];
-export function currentUser(req) {
+export async function currentUser(req) {
   const token=tokenOf(req);
-  return token && database().prepare("SELECT a.id,a.name,a.email FROM sessions s JOIN accounts a ON s.account=a.id WHERE s.token=? AND s.expires>?").get(digest(token),Date.now());
+  return token && (await q("SELECT a.id,a.name,a.email FROM sessions s JOIN accounts a ON s.account=a.id WHERE s.token=? AND s.expires>?",digest(token),Date.now())).rows[0];
 }
 function cookie(res,token,age) {
-  res.setHeader("Set-Cookie",`crewflow_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${process.env.CREWFLOW_HTTPS==="1"?"; Secure":""}`);
+  res.setHeader("Set-Cookie",`crewflow_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${process.env.CREWFLOW_HTTPS==="1" || process.env.VERCEL?"; Secure":""}`);
 }
-function session(req,res,user) {
-  const token=secret();
-  db.prepare("DELETE FROM sessions WHERE expires<=? OR token=?").run(Date.now(),digest(tokenOf(req)||""));
-  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(digest(token),user.id,Date.now()+week*1000);
+// Sin `user` solo limpia: Postgres crea la sesión junto con la cuenta.
+function session(req,res,user,token=secret()) {
+  const writes=[q("DELETE FROM sessions WHERE expires<=? OR token=?",Date.now(),digest(tokenOf(req)||"")),
+    user && q("INSERT INTO sessions VALUES(?,?,?)",digest(token),user.id,Date.now()+week*1000)];
   cookie(res,token,week);
+  return Promise.all(writes);
 }
 const attempts=new Map();
 function allowed(ip) {
@@ -53,7 +69,7 @@ export async function accountRoute(req,res,path,readBody,user) {
   const fail=(status,message)=>respond(res,status,{message});
   if(path==="/api/account" && req.method==="GET") return respond(res,200,{user:user||null});
   if(path==="/api/workspace" && req.method==="GET" && user) {
-    return respond(res,200,database().prepare("SELECT key,value,version FROM workspace WHERE account=?").all(user.id));
+    return respond(res,200,(await q("SELECT key,value,version FROM workspace WHERE account=?",user.id)).rows);
   }
   if(path==="/api/workspace" && req.method==="PUT" && user) {
     if(req.headers["x-crew-account"]!==user.id) return fail(409,"Cambió la cuenta activa.");
@@ -61,34 +77,34 @@ export async function accountRoute(req,res,path,readBody,user) {
     try {item=JSON.parse(await readBody(req,12*1024*1024));} catch {}
     if(!item || typeof item.key!=="string" || !/^crewflow\.[\w.-]{1,180}$/.test(item.key) || typeof item.value!=="string" || !Number.isSafeInteger(item.version) || item.version<0) return fail(400,"Datos de guardado inválidos.");
     const {key,value,version}=item;
-    const result= version===0
-      ? db.prepare("INSERT INTO workspace VALUES(?,?,?,1) ON CONFLICT DO NOTHING").run(user.id,key,value)
-      : db.prepare("UPDATE workspace SET value=?,version=version+1 WHERE account=? AND key=? AND version=?").run(value,user.id,key,version);
+    const result=await (version===0
+      ? q("INSERT INTO workspace VALUES(?,?,?,1) ON CONFLICT DO NOTHING",user.id,key,value)
+      : q("UPDATE workspace SET value=?,version=version+1 WHERE account=? AND key=? AND version=?",value,user.id,key,version));
     return result.changes ? respond(res,200,{version:version+1}) : fail(409,"Hay cambios de otra pestaña. Recarga antes de continuar.");
   }
   if(req.method!=="POST") return fail(405,"Método no disponible.");
   const action=path.slice("/api/account/".length);
   if(action==="logout") {
-    database().prepare("DELETE FROM sessions WHERE token=?").run(digest(tokenOf(req)||""));
+    await q("DELETE FROM sessions WHERE token=?",digest(tokenOf(req)||""));
     cookie(res,"",0);
     return respond(res,200,{ok:true});
   }
   if(!["register","login","recover","password"].includes(action)) return fail(404,"No encontrado.");
-  if(!allowed(req.socket.remoteAddress)) return fail(429,"Demasiados intentos. Vuelve a probar en diez minutos.");
+  // En Vercel todas las peticiones llegan por su proxy, que pone la IP real del cliente.
+  if(!allowed(process.env.VERCEL ? String(req.headers["x-forwarded-for"]).split(",")[0] : req.socket.remoteAddress)) return fail(429,"Demasiados intentos. Vuelve a probar en diez minutos.");
   let body;
   try {body=JSON.parse(await readBody(req,8192));} catch {}
   if(!body || typeof body.password!=="string" || body.password.length>256) return fail(400,"Revisa la contraseña.");
   const email=String(body.email||"").trim().toLowerCase();
   const password=body.password;
-  const base=database();
-  const row=base.prepare("SELECT * FROM accounts WHERE email=?").get(action==="password" ? user?.email||"" : email);
+  const row=(await q("SELECT * FROM accounts WHERE email=?",action==="password" ? user?.email||"" : email)).rows[0];
   const invalid=()=>fail(401,"Los datos de acceso no son válidos.");
   if(action==="login" || action==="password") {
     const candidate=await derive(password,row?.salt||"crewflow-nonexistent",64);
     if(!row || !timingSafeEqual(candidate,Buffer.from(row.hash,"hex"))) return invalid();
     if(action==="login") {
-      if(!db.prepare("SELECT 1 FROM accounts WHERE id=? AND hash=?").get(row.id,row.hash)) return invalid();
-      session(req,res,row);
+      if(!(await q("SELECT 1 FROM accounts WHERE id=? AND hash=?",row.id,row.hash)).rows.length) return invalid();
+      await session(req,res,row);
       return respond(res,200,{user:publicUser(row)});
     }
   }
@@ -99,6 +115,17 @@ export async function accountRoute(req,res,path,readBody,user) {
   if(action==="recover" && (!row || typeof body.code!=="string" || digest(body.code.trim())!==row.recovery)) return invalid();
   const salt=secret(),hash=(await derive(next,salt,64)).toString("hex"),code=secret();
   let account=row;
+  if(pg) {
+    // Neon por HTTP no tiene transacciones interactivas: cuenta y sesión van en una sola sentencia atómica.
+    const token=secret(),expires=Date.now()+week*1000;
+    if(action==="register") account={id:randomUUID(),email,name};
+    const {changes}=await (action==="register"
+      ? q("WITH a AS (INSERT INTO accounts VALUES(?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING RETURNING id) INSERT INTO sessions SELECT ?,id,?::bigint FROM a",account.id,email,name,salt,hash,digest(code),digest(token),expires)
+      : q("WITH a AS (UPDATE accounts SET salt=?,hash=?,recovery=? WHERE id=? AND hash=? AND recovery=? RETURNING id), d AS (DELETE FROM sessions WHERE account IN (SELECT id FROM a)) INSERT INTO sessions SELECT ?,id,?::bigint FROM a",salt,hash,digest(code),row.id,row.hash,row.recovery,digest(token),expires));
+    if(!changes) return action==="register" ? fail(409,"No se pudo registrar ese correo.") : invalid();
+    await session(req,res,null,token);
+    return respond(res,200,{user:publicUser(account),code});
+  }
   db.exec("BEGIN IMMEDIATE");
   try {
     if(action==="register") {

@@ -11,6 +11,7 @@ import { runMission } from "../src/contractor.mjs";
 import { toNumber, weeklySales, salesFromSheets, parseCsv, sanitize, findings, readFile } from "../src/files.mjs";
 
 process.env.CREWFLOW_DB = ":memory:";
+delete process.env.DATABASE_URL; // estas pruebas usan la versión SQLite (síncrona)
 const { saveFile, listFiles, deleteFile, search, matchQuery, isFull, split, TEXTO_LIBRE } =
   await import("../src/library.mjs");
 

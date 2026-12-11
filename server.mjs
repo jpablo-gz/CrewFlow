@@ -22,6 +22,8 @@ try {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
+// Vercel corta los cuerpos de más de 4.5 MB antes de llegar a la función.
+const UPLOAD_BYTES = process.env.VERCEL ? 4 * 1024 * 1024 : MAX_BYTES;
 const DIST = path.join(here, "web", "dist");
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -81,8 +83,8 @@ function fileName(req) {
   throw new FileError(400, "El nombre del archivo no es válido.");
 }
 
-function checkRoom(businessId, nombre) {
-  if (isFull(businessId, nombre))
+async function checkRoom(businessId, nombre) {
+  if (await isFull(businessId, nombre))
     throw new FileError(409, "Ya hay 10 archivos en este negocio. Elimina uno para subir otro.");
 }
 
@@ -91,11 +93,11 @@ async function uploadFile(req, res, businessId) {
     throw new FileError(503, "La lectura de archivos necesita IA real. Define ANTHROPIC_API_KEY en el servidor y reinicia CrewFlow.");
   const nombre = fileName(req);
   fileType(nombre);
-  checkRoom(businessId, nombre);
+  await checkRoom(businessId, nombre);
   const controller = new AbortController();
   res.once("close", () => controller.abort());
-  const buffer = await readBody(req, MAX_BYTES);
-  if (!buffer) throw new FileError(413, "El archivo pesa más de 10 MB.");
+  const buffer = await readBody(req, UPLOAD_BYTES);
+  if (!buffer) throw new FileError(413, `El archivo pesa más de ${UPLOAD_BYTES / 1024 / 1024} MB.`);
   const { tipo, detectado, hallazgos, fragmentos } = await readFile({
     nombre,
     buffer,
@@ -103,8 +105,8 @@ async function uploadFile(req, res, businessId) {
   });
   controller.signal.throwIfAborted();
   // Otra subida simultánea pudo ocupar el último lugar mientras se leía este archivo.
-  checkRoom(businessId, nombre);
-  const file = saveFile(businessId, { nombre, tipo, tamano: buffer.length, fragmentos });
+  await checkRoom(businessId, nombre);
+  const file = await saveFile(businessId, { nombre, tipo, tamano: buffer.length, fragmentos });
   return { file, detectado, hallazgos };
 }
 
@@ -120,8 +122,8 @@ async function handleFiles(req, res, url, owner) {
     if (!/^[0-9a-f-]{36}$/i.test(rawId))
       throw new FileError(400, "El identificador del negocio no es válido.");
     if (req.method === "POST" && !id) return json(await uploadFile(req, res, businessId));
-    if (req.method === "GET" && !id) return json({ files: listFiles(businessId) });
-    if (req.method === "DELETE" && id && deleteFile(businessId, id)) {
+    if (req.method === "GET" && !id) return json({ files: await listFiles(businessId) });
+    if (req.method === "DELETE" && id && (await deleteFile(businessId, id))) {
       res.writeHead(204);
       return res.end();
     }
@@ -190,7 +192,7 @@ async function handleRequest(req, res) {
     try { host = new URL(req.headers.origin).host; } catch {}
     if (host !== req.headers.host) { res.writeHead(403); return res.end("Origen no permitido."); }
   }
-  const user = currentUser(req);
+  const user = await currentUser(req);
   if (req.headers["x-crew-account"] && req.headers["x-crew-account"] !== user?.id) {
     res.writeHead(401); return res.end("La sesión cambió. Recarga la página.");
   }
@@ -271,6 +273,7 @@ async function handleRequest(req, res) {
       "cache-control": "no-cache, no-transform",
       "x-accel-buffering": "no",
     });
+    res.flushHeaders();
     const controller = new AbortController();
     res.once("close", () => controller.abort());
     const emit = (event, data) => {
@@ -309,7 +312,8 @@ async function handleRequest(req, res) {
   res.end("No encontrado");
 }
 
-const server = http.createServer((req, res) => {
+// También es la función de Vercel (api/index.mjs).
+export function handler(req, res) {
   handleRequest(req, res).catch((err) => {
     if (res.destroyed) return;
     console.error(err);
@@ -317,8 +321,9 @@ const server = http.createServer((req, res) => {
     res.writeHead(500);
     res.end("Error del servidor");
   });
-});
+}
 
-server.listen(PORT, "127.0.0.1", () => {
-  console.log(`CrewFlow listo en http://localhost:${PORT}  ·  modo: ${mode}`);
-});
+if (import.meta.main)
+  http.createServer(handler).listen(PORT, "127.0.0.1", () => {
+    console.log(`CrewFlow listo en http://localhost:${PORT}  ·  modo: ${mode}`);
+  });

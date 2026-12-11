@@ -348,6 +348,7 @@ export async function juntaHandler(req, res, { body, llm, buscar, friendlyError 
     "cache-control": "no-cache, no-transform",
     "x-accel-buffering": "no",
   });
+  res.flushHeaders();
   const latido = setInterval(() => res.write(": keep-alive\n\n"), 15000);
   try {
     const junta = { tema, detalle, profile, agentes, emit, signal };

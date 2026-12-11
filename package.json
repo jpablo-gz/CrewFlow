@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": { "node": "24.x" },
   "scripts": {
     "dev": "node server.mjs & vite",
     "build": "vite build",
@@ -12,6 +13,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@xyflow/react": "^13.1.0",
     "lucide-react": "^1.89.0",
     "mammoth": "^1.13.1",

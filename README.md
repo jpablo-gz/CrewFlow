@@ -22,6 +22,7 @@ Variables del servidor en `.env` o el entorno del proceso
 | `CREWFLOW_MODEL` | Modelo compatible con salida estructurada, por defecto `claude-opus-5-5` |
 | `CREWFLOW_FAST_MODEL` | Modelo rápido para juntas y revisiones entre agentes, por defecto `claude-haiku-5-5` |
 | `CREWFLOW_DB` | Ruta del índice de archivos, por defecto `data/crewflow.db` |
+| `DATABASE_URL` | Postgres (Neon). Si está definida, cuentas y archivos se guardan ahí en lugar de SQLite |
 | `PORT` | Puerto local, por defecto `3000` |
 | `CREWFLOW_DEMO` | Sin clave, demo automático. `1` fuerza demo; `0` lo deshabilita |
 
@@ -71,6 +72,15 @@ Entregables agrupa simulaciones repetidas con el mismo perfil, petición y conte
 El registro entrega un código de recuperación que el usuario debe guardar. Cambiar o recuperar la contraseña invalida las sesiones anteriores y genera otro código. La exportación JSON sigue disponible desde Misiones. Para una instalación HTTPS, activa `CREWFLOW_HTTPS=1`; el servidor sigue escuchando en la interfaz local.
 
 La validación con una clave real debe realizarse en el servidor del usuario. Las pruebas automatizadas usan proveedores de prueba controlados. La aplicación informa los errores de autenticación, red y cuota.
+
+## Deploy en Vercel + Neon
+
+1. Importa el repositorio como proyecto nuevo en Vercel. `vercel.json` ya define la compilación (`npm run build`), la salida `web/dist` y la función `api/index.mjs` para `/api/*`.
+2. En Storage (Marketplace de Vercel), agrega una base Neon y conéctala al proyecto. Eso define `DATABASE_URL`; las tablas se crean solas en la primera petición.
+3. En Settings → Environment Variables, agrega `ANTHROPIC_API_KEY`.
+4. Despliega. La cookie de sesión se marca `Secure` automáticamente.
+
+Límites en Vercel: cada misión o junta puede durar hasta 300 s, y los archivos subidos hasta 4 MB.
 
 ## Comprobar
 
