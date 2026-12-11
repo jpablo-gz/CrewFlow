@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { catalog } from "./catalog.mjs";
+import { LienzoSchema } from "./lienzo.mjs";
 
 const ids = catalog.map((a) => a.id);
 const AgentId = z.enum(ids);
@@ -33,6 +34,7 @@ export const DeliverableSchema = z.object({
     motivo: z.string(),
     mision: z.string(),
   }).describe("Pide otro especialista SOLO si tu resultado no puede usarse sin él. Si no, agente_id = 'ninguno'."),
+  lienzo: LienzoSchema.optional().describe("Vista visual opcional de tu resultado; sigue las reglas del lienzo."),
 });
 
 export const RevisionSchema = z.object({

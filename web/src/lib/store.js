@@ -187,6 +187,14 @@ function missionReducer(s, type, d) {
       };
     case "done":
       return s.phase === "running" ? { ...s, phase: "done" } : s;
+    // Resultado de reparar una vista del lienzo (html nuevo o fallo definitivo).
+    case "lienzo": {
+      const { agente_id, ...cambios } = d;
+      const prev = s.entregables[agente_id];
+      return prev?.lienzo
+        ? { ...s, entregables: { ...s.entregables, [agente_id]: { ...prev, lienzo: { ...prev.lienzo, ...cambios } } } }
+        : s;
+    }
     default:
       return s;
   }

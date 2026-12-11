@@ -92,6 +92,11 @@ test("servidor sin clave ejecuta el demo completo por SSE sin proveedor", { time
     assert.match(stream, /Plan de trabajo/);
     assert.match(stream, /"simulationVersion":2/);
     assert.ok(!stream.includes("event: error"));
+    const reparar = (body, f = memberFetch) => f(base + "/api/lienzo/reparar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const vista = { agente: "analista_financiero", titulo: "T", html: "<p>x</p>", error: "e", data: {} };
+    assert.equal((await reparar(vista, fetch)).status, 401);
+    assert.equal((await reparar({ ...vista, html: "x".repeat(20001) })).status, 400);
+    assert.equal((await reparar(vista)).status, 503);
   } finally {
     app.kill();
     if (app.exitCode === null) await new Promise((resolve) => app.once("exit", resolve));

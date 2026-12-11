@@ -109,7 +109,7 @@ export default function App({ accountAction }) {
                 final: previous.final,
                 entregables: previous.entregables,
                 decisiones: previous.approvals,
-              }).slice(0, 14000),
+              }, (key, value) => key === "lienzo" ? undefined : value).slice(0, 14000),
             },
           ]
         : [],
@@ -210,6 +210,7 @@ export default function App({ accountAction }) {
         m={activeState.missions[a]}
         onApprove={approve}
         onRetry={(m) => start(m.need, m.agentId, m)}
+        onLienzo={(data) => dispatch(["event", { id: a, type: "lienzo", data }])}
       />
     ) : (
       <Missions
@@ -263,6 +264,7 @@ export default function App({ accountAction }) {
         key={a}
         m={activeState.missions[a]}
         onRetry={(m) => start(m.need, m.agentId, m)}
+        onLienzo={(data) => dispatch(["event", { id: a, type: "lienzo", data }])}
       />
     ) : (
       <Deliverables state={activeState} />

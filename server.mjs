@@ -12,6 +12,7 @@ import { structuredCall, Anthropic, MODEL, FAST_MODEL } from "./src/llm.mjs";
 import { demoCall } from "./src/demo.mjs";
 import { readFile, fileType, FileError, MAX_BYTES } from "./src/files.mjs";
 import { juntaHandler } from "./src/junta.mjs";
+import { repairInput, repairLienzo } from "./src/lienzo.mjs";
 import { listFiles, saveFile, deleteFile, isFull, search } from "./src/library.mjs";
 
 try {
@@ -203,6 +204,34 @@ async function handleRequest(req, res) {
 
   if (url.pathname === "/api/files" || url.pathname.startsWith("/api/files/"))
     return handleFiles(req, res, url, user.id);
+
+  if (req.method === "POST" && url.pathname === "/api/lienzo/reparar") {
+    const body = await readBody(req, 80000);
+    let input = null;
+    try { input = repairInput(JSON.parse(body)); } catch {}
+    if (!input) {
+      req.resume();
+      res.writeHead(400);
+      return res.end("Revisa la vista que quieres reparar.");
+    }
+    // La demo no llama al modelo: el cliente muestra el texto del agente.
+    if (!CONFIGURED) {
+      res.writeHead(503);
+      return res.end("Reparar vistas necesita IA real.");
+    }
+    const controller = new AbortController();
+    res.once("close", () => controller.abort());
+    try {
+      const html = await repairLienzo(input, { llm: structuredCall, model: FAST_MODEL, signal: controller.signal });
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      return res.end(JSON.stringify({ html }));
+    } catch (err) {
+      if (res.destroyed) return;
+      console.error(err);
+      res.writeHead(502);
+      return res.end(friendlyError(err));
+    }
+  }
 
   if (req.method === "POST" && ["/api/mission", "/api/junta"].includes(url.pathname)) {
     if (!CONFIGURED && !DEMO) {

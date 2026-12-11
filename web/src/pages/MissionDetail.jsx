@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { simulationTask } from "../../../src/demo-content.mjs";
 import AgentPopover from "../components/AgentPopover.jsx";
 import CrewStage, { CrewLoading } from "../components/CrewStage.jsx";
+import Lienzo from "../components/Lienzo.jsx";
 import TeamTalk from "../components/TeamTalk.jsx";
 import { AgentIcon, contributorsOf, Empty, Page } from "../components/ui.jsx";
 import { ResultBody } from "../components/MissionViews.jsx";
@@ -42,7 +43,7 @@ function ChoosingStage({ m }) {
   );
 }
 
-export default function MissionDetail({ m, onRetry }) {
+export default function MissionDetail({ m, onRetry, onLienzo }) {
   const [selected, setSelected] = useState(null);
   const closePopover = useCallback(() => setSelected(null), []);
   const choosing = useChoosing(m);
@@ -141,6 +142,7 @@ export default function MissionDetail({ m, onRetry }) {
             <h3>{m.final.titulo}</h3>
             <ResultBody state={view} />
           </article>
+          <Lienzo m={m} onLienzo={onLienzo} />
         </section>
       )}
       <TeamTalk charla={m.charla} live={m.phase === "running"} />
