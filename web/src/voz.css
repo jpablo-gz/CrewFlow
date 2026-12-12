@@ -1,0 +1,28 @@
+/* Modo de voz: botón Hablar y pantalla del Contratista */
+.missionForm .micButton { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 12px; font-size: 14px; font-weight: 600; }
+
+.modoVoz { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 56px 24px 28px; border: 1px solid var(--line); border-radius: 28px; background: var(--surface); color: var(--ink); text-align: center; overflow: hidden; }
+.modoVoz::backdrop { background: rgba(16, 24, 40, .55); backdrop-filter: blur(6px); }
+.modoVoz p { margin: 44px 0 24px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.modoVoz footer { display: flex; justify-content: center; gap: 10px; }
+
+.vozCara { position: relative; display: grid; place-items: center; width: 200px; height: 200px; margin: 0 auto; border-radius: 50%; background: var(--primary-soft); }
+/* La imagen trae margen transparente: se agranda para llenar el círculo. */
+.vozCara .gesturePortrait { scale: 1.5; }
+.vozCara::before, .vozCara::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--primary); border-radius: 50%; opacity: .25; pointer-events: none; }
+:is(.escucho, .confirma)::before, :is(.escucho, .confirma)::after { animation: vozOnda 1.8s ease-out infinite; }
+:is(.escucho, .confirma)::after { animation-delay: .9s; }
+.vozCara.pensando::before { border-style: dashed; opacity: .6; animation: vozGira 5s linear infinite; }
+.vozCara.hablando { animation: vozLate .55s ease-in-out infinite alternate; }
+.vozCara.hablando::after { inset: -14px; border-width: 5px; animation: vozLate .4s ease-in-out infinite alternate-reverse; }
+@keyframes vozOnda { from { transform: scale(1); opacity: .7; } to { transform: scale(1.36); opacity: 0; } }
+@keyframes vozGira { to { transform: rotate(1turn); } }
+@keyframes vozLate { to { transform: scale(1.045); } }
+
+@media (max-width: 760px) {
+  .missionForm .micButton { justify-content: center; width: 38px; padding: 0; }
+  .micButton span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vozCara, .vozCara::before, .vozCara::after { animation: none !important; }
+}

@@ -1,12 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, ClipboardList, Paperclip, Square, Store } from "lucide-react";
+import { ArrowRight, ClipboardList, Mic, Paperclip, Square, Store } from "lucide-react";
 import Background from "../components/Background.jsx";
 import CrewStage from "../components/CrewStage.jsx";
 import FileDialog, { FileInput, NO_FILES } from "../components/FileReading.jsx";
+import ModoVoz from "../components/ModoVoz.jsx";
 import { AgentIcon, ProgressBar, StatusPill } from "../components/ui.jsx";
 import { statusKey } from "../lib/agents.js";
 import { href } from "../lib/router.js";
 import { MISSION_STATUS, progress, timeAgo } from "../lib/store.js";
+import { puedeOir } from "../lib/voz.js";
+import "../voz.css";
 
 export default function Home({
   profile,
@@ -21,6 +24,8 @@ export default function Home({
   const [text, setText] = useState("");
   const [picked, setPicked] = useState(null);
   const [notice, setNotice] = useState("");
+  const [voz, setVoz] = useState(false);
+  const [avisoVoz, setAvisoVoz] = useState("");
   const inputRef = useRef(null);
   const homeRef = useRef(null);
   const introRef = useRef(null);
@@ -92,13 +97,17 @@ export default function Home({
     measureRef.current?.();
   }, [text, mode?.modo]);
   const blocked = !!running;
-  const canSend = ready && !blocked && text.trim().length > 0;
+  const canStart = ready && !blocked;
+  const canSend = canStart && text.trim().length > 0;
 
+  const send = (need, porVoz) => {
+    if (!canStart || !need.trim()) return;
+    onStart(need.trim(), porVoz);
+    setText("");
+  };
   const submit = (e) => {
     e?.preventDefault();
-    if (!canSend) return;
-    onStart(text.trim());
-    setText("");
+    send(text);
   };
 
   return (
@@ -140,6 +149,20 @@ export default function Home({
               <Paperclip size={20} aria-hidden="true" />
             </button>
           )}
+          {puedeOir && (
+            <button
+              type="button"
+              className="attachButton micButton"
+              aria-label="Hablar"
+              aria-haspopup="dialog"
+              title="Hablar con el Contratista"
+              disabled={!canStart}
+              onClick={() => { setAvisoVoz(""); setVoz(true); }}
+            >
+              <Mic size={20} aria-hidden="true" />
+              <span>Hablar</span>
+            </button>
+          )}
           <textarea
             id="need"
             ref={inputRef}
@@ -173,6 +196,7 @@ export default function Home({
             {notice}. <a href={href("/negocio")}>Llenar los datos a mano</a>
           </p>
         )}
+        {avisoVoz && <p className="homeSetup" role="status">{avisoVoz}</p>}
         {mode?.modo === "pending" && (
           <p className="homeSetup" role="status">{mode.message}</p>
         )}
@@ -237,6 +261,16 @@ export default function Home({
           </ul>
         </div>
       </section>
+      {voz && (
+        <ModoVoz
+          onLanzar={(need) => { setVoz(false); send(need, true); }}
+          onCerrar={(need, aviso) => {
+            setVoz(false);
+            setAvisoVoz(aviso);
+            setText((actual) => (actual.trim() ? actual : need));
+          }}
+        />
+      )}
       {picked && (
         <FileDialog files={picked} profile={profile} onSave={onProfile} onClose={() => setPicked(null)} />
       )}

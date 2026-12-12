@@ -4,6 +4,8 @@ import { download } from "./lib/export.js";
 import Shell from "./components/Shell.jsx";
 import { Celebration, CrewLoading } from "./components/CrewStage.jsx";
 import CrewRoom from "./components/CrewRoom.jsx";
+import { lineaDeVoz } from "./lib/guion.js";
+import { callar, decir } from "./lib/voz.js";
 import { logActivity, nombreDe, startJunta } from "./lib/crew.js";
 import { withSales } from "./lib/sales.js";
 import Home from "./pages/Home.jsx";
@@ -66,6 +68,7 @@ export default function App({ accountAction }) {
     return () => {
       active = false;
       request.current?.controller.abort();
+      callar();
     };
   }, []);
   useEffect(() => {
@@ -84,12 +87,14 @@ export default function App({ accountAction }) {
   const running =
     missions.find((m) => ["running", "preparing"].includes(m.phase)) || null;
 
-  const emitFor = (id, controller) => (type, data) => {
+  const emitFor = (id, controller, porVoz) => (type, data) => {
     if (controller.signal.aborted) return;
     dispatch(["event", { id, type, data }]);
     logMission(type, data);
+    const linea = porVoz && lineaDeVoz(type, data);
+    if (linea) void decir([linea], { cede: true });
   };
-  const start = (need, agentId, previous) => {
+  const start = (need, agentId, previous, porVoz) => {
     if (request.current || !["claude", "demo"].includes(mode?.modo)) return;
     const id = crypto.randomUUID();
     const m = {
@@ -116,13 +121,13 @@ export default function App({ accountAction }) {
     };
     dispatch(["create", m]);
     navigate(`/misiones/${id}`);
-    void execute(m);
+    void execute(m, porVoz);
   };
-  const execute = async (m) => {
+  const execute = async (m, porVoz) => {
     if (request.current || !["claude", "demo"].includes(mode?.modo)) return;
     const controller = new AbortController();
     request.current = { id: m.id, controller };
-    const emit = emitFor(m.id, controller);
+    const emit = emitFor(m.id, controller, porVoz);
     emit("execute", {});
     try {
       await startMission(m.need, emit, mode.transport, controller.signal, {
@@ -198,7 +203,7 @@ export default function App({ accountAction }) {
       recent={missions.filter((m) => m !== running).slice(0, 3)}
       ready={ready}
       mode={mode}
-      onStart={start}
+      onStart={(need, porVoz) => start(need, undefined, undefined, porVoz)}
       onCancel={cancel}
     />
   );
