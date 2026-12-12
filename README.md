@@ -19,7 +19,7 @@ Variables del servidor en `.env` o el entorno del proceso
 | Variable | Uso |
 |---|---|
 | `ANTHROPIC_API_KEY` | Clave del proveedor para invocaciones reales |
-| `CREWFLOW_MODEL` | Modelo compatible con salida estructurada, por defecto `claude-opus-5-5` |
+| `CREWFLOW_MODEL` | Modelo compatible con salida estructurada, por defecto `claude-sonnet-5-5` |
 | `CREWFLOW_FAST_MODEL` | Modelo rápido para juntas y revisiones entre agentes, por defecto `claude-haiku-5-5` |
 | `CREWFLOW_DB` | Ruta del índice de archivos, por defecto `data/crewflow.db` |
 | `DATABASE_URL` | Postgres (Neon). Si está definida, cuentas y archivos se guardan ahí en lugar de SQLite |

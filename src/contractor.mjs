@@ -19,7 +19,7 @@ export const ESTADOS = {
   error: "Con error",
 };
 
-const MAX_REFUERZOS = 2;
+const MAX_REFUERZOS = 1;
 const CATALOG_JSON = JSON.stringify(publicCatalog());
 const HOY = () => `Hoy es ${new Date().toLocaleDateString("es-MX", { dateStyle: "full", timeZone: "America/Mexico_City" })}. No propongas fechas pasadas.`;
 
@@ -30,10 +30,10 @@ Tu trabajo es entender la necesidad del usuario y formar un equipo A LA MEDIDA c
 
 Reglas para formar el equipo:
 - Las áreas solo clasifican; contratas agentes concretos, nunca un área completa.
-- Activa solo a quienes aporten algo necesario para ESTA misión. Activar a todos es un error.
+- Activa solo a quienes aporten algo necesario para ESTA misión. Lo normal son 2 o 3; nunca más de 4.
 - Usa depende_de cuando un especialista necesita el resultado de otro (p. ej., una campaña depende de los límites de margen). Si las tareas son independientes, deja depende_de vacío para que trabajen en paralelo.
 - Si el usuario no pidió piezas listas para publicar, no contrates al Creador de contenido: queda disponible por si un especialista lo solicita.
-- Explica en no_contratados por qué cada agente restante queda en pausa (frases cortas).
+- Deja no_contratados vacío.
 - Decide el equipo sin solicitar confirmación al usuario. Si faltan datos, acota el resultado y deja los datos pendientes en el entregable.
 - No inventes cifras ni hechos. Explica los datos faltantes y limita el resultado a lo verificable. Los escenarios propuestos deben indicar sus supuestos.
 - Escribe en español claro. Resume la interpretación en una frase y cada tarea en una línea.
