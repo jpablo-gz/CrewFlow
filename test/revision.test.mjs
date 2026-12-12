@@ -109,3 +109,16 @@ test("cancelar durante la revisión detiene la misión sin emitir el entregable"
   }), { name: "AbortError" });
   assert.ok(!events.includes("entregable"));
 });
+
+test("una corrección sin archivos conserva los anteriores; con archivos, los reemplaza", async () => {
+  const con = (regenera) => run({
+    revision: async () => pide,
+    trabajo: async (o) => {
+      const corrige = /pide este cambio/.test(o.user);
+      if (!corrige || regenera) o.onTool({ nombre: "hoja_calculo", estado: "listo", resumen: "", archivo: { nombre: corrige ? "v2.xlsx" : "v1.xlsx" } });
+      return entregable("x");
+    },
+  });
+  for (const [regenera, nombre] of [[false, "v1.xlsx"], [true, "v2.xlsx"]])
+    assert.deepEqual((await con(regenera)).of("entregable")[0].archivos.map((a) => a.nombre), [nombre]);
+});

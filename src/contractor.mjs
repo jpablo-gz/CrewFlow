@@ -21,6 +21,7 @@ export const ESTADOS = {
 
 const MAX_REFUERZOS = 2;
 const CATALOG_JSON = JSON.stringify(publicCatalog());
+const HOY = () => `Hoy es ${new Date().toLocaleDateString("es-MX", { dateStyle: "full", timeZone: "America/Mexico_City" })}. No propongas fechas pasadas.`;
 
 const CONTRACTOR_SYSTEM = (
   profile,
@@ -173,7 +174,7 @@ export async function runMission({
     approvedPlan ||
     (await call({
       system: CONTRACTOR_SYSTEM(profile),
-      user: `Necesidad del usuario:\n"""${need}"""\n\nForma el equipo para esta misión.`,
+      user: `${HOY()}\nNecesidad del usuario:\n"""${need}"""\n\nForma el equipo para esta misión.`,
       schema: PlanSchema,
       effort: "medium",
     }));
@@ -212,8 +213,7 @@ export async function runMission({
   // Archivos y acciones que produjeron las herramientas de cada agente (con su contenido, solo para la interfaz).
   const producidos = {};
   const trabajar = async (agent, user) => {
-    // Una corrección reemplaza lo que produjo la versión anterior del agente.
-    const p = (producidos[agent.id] = { archivos: [], acciones: [] });
+    const p = { archivos: [], acciones: [] };
     const onTool = ({ nombre, estado, resumen, archivo, accion }) => {
       emit("herramienta", { agente_id: agent.id, nombre, estado, resumen });
       if (archivo) {
@@ -235,6 +235,12 @@ export async function runMission({
       },
       { agentId: agent.id, plan },
     );
+    // Una corrección reemplaza los archivos o acciones anteriores solo si produjo nuevos.
+    const previo = producidos[agent.id];
+    producidos[agent.id] = {
+      archivos: p.archivos.length ? p.archivos : previo?.archivos ?? [],
+      acciones: p.acciones.length ? p.acciones : previo?.acciones ?? [],
+    };
     if (agent.usaWeb && !out.fuentes?.length) {
       out.supuestos = [
         ...out.supuestos,
@@ -270,7 +276,7 @@ export async function runMission({
       setEstado(agent.id, ESTADOS.activo, `Corrigiendo: ${texto}`);
       return await trabajar(
         agent,
-        `${user}\n\nEste es tu entregable anterior:\n${JSON.stringify(out)}\n\n${revisor.nombre} lo revisó y pide este cambio: "${texto}"\nEntrega la versión corregida completa. Si la observación es incorrecta según los datos, conserva lo tuyo.`,
+        `${user}\n\nEste es tu entregable anterior:\n${JSON.stringify(out)}\n\n${revisor.nombre} lo revisó y pide este cambio: "${texto}"\nEntrega la versión corregida completa. Si la observación es incorrecta según los datos, conserva lo tuyo. Los archivos que ya creaste se conservan; si la corrección cambia alguno, vuelve a generarlos todos.`,
       );
     } catch (err) {
       signal?.throwIfAborted();
@@ -299,6 +305,7 @@ export async function runMission({
     }
     try {
       const user = [
+        HOY(),
         `Misión asignada por el Contratista: ${m.mision}`,
         `Entregable esperado: ${m.entregable_esperado}`,
         `Necesidad original del usuario: "${need}"`,
@@ -472,7 +479,7 @@ export async function runMission({
     : await call(
         {
           system: INTEGRATOR_SYSTEM,
-          user: `Necesidad del usuario: "${need}"\nResultado esperado: ${plan.resultado_esperado}\nPresupuesto: ${plan.presupuesto == null ? "Sin especificar" : `${plan.presupuesto} ${profile.moneda}`}\nRestricciones y supuestos: ${JSON.stringify([...(profile.restricciones ?? []), ...plan.supuestos])}\n\nEntregables de los especialistas:\n${JSON.stringify(paquete)}\n\nUsa la mínima extensión que resuelva la petición, sin mínimo de palabras. Incluye solo información que cambie una decisión. No agregues listas de especialistas ni instrucciones para revisar sus trabajos.`,
+          user: `${HOY()}\nNecesidad del usuario: "${need}"\nResultado esperado: ${plan.resultado_esperado}\nPresupuesto: ${plan.presupuesto == null ? "Sin especificar" : `${plan.presupuesto} ${profile.moneda}`}\nRestricciones y supuestos: ${JSON.stringify([...(profile.restricciones ?? []), ...plan.supuestos])}\n\nEntregables de los especialistas:\n${JSON.stringify(paquete)}\n\nUsa la mínima extensión que resuelva la petición, sin mínimo de palabras. Incluye solo información que cambie una decisión. No agregues listas de especialistas ni instrucciones para revisar sus trabajos.`,
           schema: IntegrationSchema,
           effort: "medium",
         },

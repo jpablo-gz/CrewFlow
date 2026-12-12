@@ -57,6 +57,8 @@ function friendlyError(err) {
     return "La clave del proveedor no es válida. Revisa ANTHROPIC_API_KEY en el servidor.";
   if (err instanceof Anthropic.RateLimitError)
     return "Límite de uso alcanzado. Intenta de nuevo en un momento.";
+  if (/usage limits|credit balance/i.test(err?.message))
+    return "La IA llegó a su límite de uso. Tus misiones terminadas siguen disponibles.";
   if (err instanceof Anthropic.APIError)
     return `Error de la API (${err.status ?? "red"}): ${err.message}`;
   return err?.message || String(err);
