@@ -324,6 +324,7 @@ export function pendingApprovals(m) {
 }
 
 export function progress(m) {
+  if (m.phase === "done") return 1; // quien dejó preguntas pendientes también terminó
   const total = m.team.length + 1; // + integración del Contratista
   const done =
     Object.values(m.estados).filter((e) => e === "Completado").length +

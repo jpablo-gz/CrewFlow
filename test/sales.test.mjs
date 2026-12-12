@@ -207,3 +207,27 @@ test("las tiendas de demostración tienen existencias y proveedor para cada prod
     assert.ok(bajos >= 1 && bajos <= 2, kind + ": " + bajos);
   }
 });
+
+test("las tiendas de ejemplo traen 3 misiones terminadas, sin repetir el sembrado", async () => {
+  const { seedMuestras } = await import("../web/src/lib/storeDemos.js");
+  const { progress } = await import("../web/src/lib/store.js");
+  const { readFileSync } = await import("node:fs");
+  const antes = { localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  for (const kind of ["fisica", "online"]) {
+    const datos = new Map([["crewflow.business.v1", JSON.stringify({ id: "tienda" })], ["crewflow.missions.v1", "prueba vieja"]]);
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: (k) => datos.get(k) ?? null, setItem: (k, v) => datos.set(k, v) } });
+    globalThis.fetch = async () => { throw new Error("sin red"); };
+    const warn = console.warn; console.warn = () => {};
+    await seedMuestras(kind); console.warn = warn;
+    assert.equal(datos.get("crewflow.missions.v1"), "prueba vieja");
+    globalThis.fetch = async (url) => ({ json: async () => JSON.parse(readFileSync(new URL(`../web/public/${url}`, import.meta.url))) });
+    await seedMuestras(kind);
+    const { missions, order } = JSON.parse(datos.get("crewflow.missions.v1"));
+    assert.equal(order.length, 3);
+    for (const id of order) assert.ok(missions[id].final && missions[id].businessId === "tienda" && progress(missions[id]) === 1);
+    datos.set("crewflow.missions.v1", "misión nueva");
+    await seedMuestras(kind);
+    assert.equal(datos.get("crewflow.missions.v1"), "misión nueva");
+  }
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: antes.localStorage }); globalThis.fetch = antes.fetch;
+});

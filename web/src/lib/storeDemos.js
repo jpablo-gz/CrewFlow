@@ -118,3 +118,15 @@ export function seedStoreDemo(kind) {
   accountStorage.setItem(salesKey(profile.id),JSON.stringify(sales));
   accountStorage.setItem("crewflow.business.v1",JSON.stringify(profile));
 }
+
+// Tres misiones reales ya terminadas. Entran una sola vez y sustituyen las pruebas guardadas en este navegador.
+export async function seedMuestras(kind) {
+  if(accountStorage.getItem("crewflow.muestras.v1")) return;
+  try {
+    const muestras=await (await fetch(`muestras/${kind}.json`)).json();
+    const {id}=JSON.parse(accountStorage.getItem("crewflow.business.v1"));
+    for(const m of Object.values(muestras.missions)) m.businessId=id;
+    accountStorage.setItem("crewflow.missions.v1",JSON.stringify(muestras));
+    accountStorage.setItem("crewflow.muestras.v1","1");
+  } catch(err) { console.warn("Sin misiones de muestra:",err.message); }
+}

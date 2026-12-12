@@ -10,8 +10,9 @@ import "./intake.css";
 
 async function start() {
   if (storeDemo) {
-    const { seedStoreDemo } = await import("./lib/storeDemos.js");
+    const { seedMuestras, seedStoreDemo } = await import("./lib/storeDemos.js");
     seedStoreDemo(storeDemo);
+    await seedMuestras(storeDemo);
   }
   createRoot(document.getElementById("root")).render(
     <StrictMode>{storeDemo
