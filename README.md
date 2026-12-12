@@ -1,40 +1,150 @@
+<div align="center">
+
+<img src="web/public/crewflow-mascot.webp" width="150" alt="Mascota de CrewFlow">
+
 # CrewFlow
 
-Contratista y quince especialistas para resolver tareas de un negocio. Cada usuario entra con su cuenta y configura el nombre, sector y etapa de su negocio.
+### Tu equipo de IA para el negocio que llevas tú solo
 
-## Ejecutar
+Pides algo en una frase. Un Contratista arma el equipo, los especialistas trabajan con tus datos<br>y te entregan números, archivos y acciones listas para aprobar.
 
-Requiere Node.js 22 o superior y npm. Sin clave de API, inicia en modo demo para probar el flujo.
+**[Pruébalo en vivo → crewflow-ai.vercel.app](https://crewflow-ai.vercel.app)**
+
+![React 19](https://img.shields.io/badge/React-19-2f5be3) ![Node 24](https://img.shields.io/badge/Node-24-1f8a4c) ![Claude API](https://img.shields.io/badge/Claude-API-d97757) ![Neon](https://img.shields.io/badge/Postgres-Neon-0f1b3d) ![Vercel](https://img.shields.io/badge/Deploy-Vercel-000)
+
+<img src=".github/readme/mision.webp" width="800" alt="Una misión: la petición, el equipo que se arma, el trabajo revisado y el tablero con el simulador de precio">
+
+</div>
+
+## El problema
+
+Tener un negocio pequeño es ser dueño, cajero, contador, vendedor y comprador, todo al mismo tiempo. CrewFlow pone un equipo a trabajar contigo, con los datos de tu propio negocio.
+
+## Qué hace
+
+| | |
+|---|---|
+| **Arma el equipo por ti** | El Contratista lee tu petición, elige a los especialistas que hacen falta y reparte el trabajo. Lo que puede ir en paralelo, va en paralelo. |
+| **Usa tus números** | Lee tus Excel, PDF, Word, CSV y fotos, y las ventas de tu punto de venta. Los cálculos los hace el código, no el modelo. |
+| **Se revisa a sí mismo** | Un compañero revisa cada entrega y puede pedir una corrección antes de que te llegue. |
+| **Entrega trabajo, no un chat** | Tableros interactivos, Excel con fórmulas vivas, órdenes de compra en PDF, checklists y calendarios. |
+| **Nada sale sin tu aprobación** | WhatsApp, Gmail, Google Calendar y Meta quedan redactados. Tú apruebas, se abre la app con todo escrito y tú envías. |
+| **Te escucha y te explica** | Modo de voz para hablar con el Contratista y un botón para oír el resultado de una misión. |
+
+## Míralo
+
+<table>
+<tr>
+<td width="50%"><img src=".github/readme/lienzo.webp" alt="Tablero con margen, simulador de precio y cobros por método"><br><b>Lienzo interactivo.</b> Mueve el precio y ve cuánto ganas.</td>
+<td width="50%"><img src=".github/readme/venta.webp" alt="Punto de venta con observaciones del equipo"><br><b>Punto de venta.</b> El equipo avisa cuando algo se va a acabar.</td>
+</tr>
+<tr>
+<td><img src=".github/readme/archivos.webp" alt="Excel de precios y orden de compra generados por la misión"><br><b>Archivos listos.</b> El Excel de precios y la orden para tu proveedor.</td>
+<td><img src=".github/readme/acciones.webp" alt="Mensajes y eventos pendientes de aprobar"><br><b>Acciones por aprobar.</b> Tú decides qué sale y qué no.</td>
+</tr>
+</table>
+
+## El equipo
+
+Quince especialistas y un Contratista que los coordina.
+
+<table>
+<tr>
+<td align="center" width="150"><img src="web/public/agentes/investigador_mercado.webp" width="84" alt=""><br><b>Mercado</b></td>
+<td align="center" width="150"><img src="web/public/agentes/investigador_clientes.webp" width="84" alt=""><br><b>Clientes</b></td>
+<td align="center" width="150"><img src="web/public/agentes/disenador_oferta.webp" width="84" alt=""><br><b>Oferta</b></td>
+<td align="center" width="150"><img src="web/public/agentes/analista_financiero.webp" width="84" alt=""><br><b>Finanzas</b></td>
+<td align="center" width="150"><img src="web/public/agentes/planificador_presupuesto.webp" width="84" alt=""><br><b>Presupuesto</b></td>
+</tr>
+<tr>
+<td align="center" width="150"><img src="web/public/agentes/planificador_campanas.webp" width="84" alt=""><br><b>Campañas</b></td>
+<td align="center" width="150"><img src="web/public/agentes/creador_contenido.webp" width="84" alt=""><br><b>Contenido</b></td>
+<td align="center" width="150"><img src="web/public/agentes/planificador_operaciones.webp" width="84" alt=""><br><b>Operaciones</b></td>
+<td align="center" width="150"><img src="web/public/agentes/prediccion_demanda.webp" width="84" alt=""><br><b>Demanda</b></td>
+<td align="center" width="150"><img src="web/public/agentes/ventas_conversion.webp" width="84" alt=""><br><b>Ventas</b></td>
+</tr>
+<tr>
+<td align="center" width="150"><img src="web/public/agentes/fidelizacion.webp" width="84" alt=""><br><b>Fidelización</b></td>
+<td align="center" width="150"><img src="web/public/agentes/desarrollo_producto.webp" width="84" alt=""><br><b>Producto</b></td>
+<td align="center" width="150"><img src="web/public/agentes/proveedores_compras.webp" width="84" alt=""><br><b>Compras</b></td>
+<td align="center" width="150"><img src="web/public/agentes/procesos_calidad.webp" width="84" alt=""><br><b>Calidad</b></td>
+<td align="center" width="150"><img src="web/public/agentes/metricas_negocio.webp" width="84" alt=""><br><b>Métricas</b></td>
+</tr>
+</table>
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+  P["Tu petición"] --> C["Contratista"]
+  D[("Ventas, archivos<br>y perfil")] --> C
+  C --> E1["Especialista"]
+  C --> E2["Especialista"]
+  C --> E3["Especialista"]
+  E1 --> R{"Revisión<br>entre compañeros"}
+  E2 --> R
+  E3 --> R
+  R -->|corrige| C
+  R -->|aprobado| F["Lienzo, archivos<br>y acciones"]
+  F --> T(["Tú apruebas"])
+```
+
+- **Modelos:** Claude Sonnet 5.5 planea y trabaja; Claude Haiku 5.5 revisa y lleva las juntas del equipo.
+- **Costo bajo control:** lo normal son 2 o 3 especialistas por misión, con un máximo de 4.
+- **Herramientas:** hoja de cálculo, orden de compra, flujo de caja, checklist, CSV, calendario, consulta de ventas, WhatsApp, Gmail, Google Calendar, Meta, Google Maps y Higgsfield.
+
+## Empieza en un minuto
+
+¿Solo quieres verlo? Entra al sitio y elige una tienda en **Explora con datos de ejemplo**.
+
+Para correrlo necesitas Node.js 24. Sin clave de API arranca en modo demo, para recorrer todo el flujo sin gastar.
 
 ```bash
+git clone https://github.com/jpablo-gz/crewflow.git
+cd crewflow
 npm install
 npm run build
 npm start
 ```
 
-Abre http://localhost:3000. El servidor escucha en la interfaz local. `.env` está excluido de Git. La clave se usa exclusivamente en el servidor. La sesión de programación de Claude Code y los perfiles del CLI son independientes de esta configuración.
+Abre http://localhost:3000. Para usar IA real, copia `.env.example` a `.env`, pon tu `ANTHROPIC_API_KEY` y reinicia.
 
-Variables del servidor en `.env` o el entorno del proceso
-
-| Variable | Uso |
+| Variable | Para qué |
 |---|---|
-| `ANTHROPIC_API_KEY` | Clave del proveedor para invocaciones reales |
-| `CREWFLOW_MODEL` | Modelo compatible con salida estructurada, por defecto `claude-sonnet-5-5` |
-| `CREWFLOW_FAST_MODEL` | Modelo rápido para juntas y revisiones entre agentes, por defecto `claude-haiku-5-5` |
+| `ANTHROPIC_API_KEY` | Activa la IA real. Se usa solo en el servidor |
+| `DATABASE_URL` | Postgres (Neon). Sin ella, todo se guarda en SQLite local |
+| `GOOGLE_MAPS_API_KEY` | Opcional. Buscar negocios y competencia en Google Maps |
+| `HIGGSFIELD_API_KEY` y `HIGGSFIELD_API_SECRET` | Opcional. Crear imágenes para tus publicaciones |
+| `CREWFLOW_MODEL` | Modelo del Contratista, por defecto `claude-sonnet-5-5` |
+| `CREWFLOW_AGENT_MODEL` | Modelo de los especialistas, por defecto `claude-sonnet-5-5` |
+| `CREWFLOW_FAST_MODEL` | Modelo de revisiones y juntas, por defecto `claude-haiku-5-5` |
+| `CREWFLOW_DEMO` | `1` fuerza el demo; `0` lo apaga |
 | `CREWFLOW_DB` | Ruta del índice de archivos, por defecto `data/crewflow.db` |
-| `DATABASE_URL` | Postgres (Neon). Si está definida, cuentas y archivos se guardan ahí en lugar de SQLite |
-| `PORT` | Puerto local, por defecto `3000` |
-| `CREWFLOW_DEMO` | Sin clave, demo automático. `1` fuerza demo; `0` lo deshabilita |
+| `CREWFLOW_HTTPS` | `1` en una instalación propia con HTTPS |
+| `PORT` | Puerto, por defecto `3000` |
 
-El demo selecciona entre dos y cinco especialistas según palabras clave, coordina sus dependencias y muestra un entregable breve debajo del diagrama. Usa el perfil actual y no consulta servicios externos ni inventa cifras. La indicación de simulación aparece solo en la navegación. El historial conserva esa condición en los metadatos. También puedes forzarlo con `npm run demo`.
+### Publicarlo en Vercel
 
-La interfaz necesita el servidor de CrewFlow para autenticar cuentas y cargar sus datos, también en modo demo.
+## Deploy en Vercel + Neon
 
-Para usar IA real, copia `.env.example` a `.env`, completa `ANTHROPIC_API_KEY`, deja `CREWFLOW_DEMO` vacío y reinicia con `npm start`. Sin clave y con demo deshabilitado, se bloquean nuevas ejecuciones y se muestra la configuración pendiente.
+1. Importa el repositorio como proyecto nuevo en Vercel. `vercel.json` ya define la compilación (`npm run build`), la salida `web/dist` y la función `api/index.mjs` para `/api/*`.
+2. En Storage (Marketplace de Vercel), agrega una base Neon y conéctala al proyecto. Eso define `DATABASE_URL`; las tablas se crean solas en la primera petición.
+3. En Settings → Environment Variables, agrega `ANTHROPIC_API_KEY`.
+4. Despliega. La cookie de sesión se marca `Secure` automáticamente.
 
-Después de actualizar el servidor, detén el proceso anterior y ejecuta `npm start` de nuevo. La interfaz comprueba que el servidor admita el envío directo de peticiones; una versión antigua queda bloqueada con una indicación de reinicio, en lugar de crear misiones con el error «La preparación venció».
+Límites en Vercel: cada misión o junta puede durar hasta 300 s, y los archivos subidos hasta 4 MB.
 
-La integración usa `messages.parse` y `output_config.format`, según la [documentación de Anthropic](https://platform.claude.com/docs/en/build-with-claude/structured-outputs). Si una clave o un modelo se rechaza, la aplicación muestra el error del servidor y conserva los resultados ya recibidos.
+### Pruebas
+
+```bash
+node --test "test/*.test.mjs"
+npm run build
+```
+
+## A fondo
+
+<details>
+<summary><b>Flujo de trabajo</b></summary>
 
 ## Flujo de trabajo
 
@@ -48,15 +158,30 @@ Cada negocio tiene un identificador. Las vistas también comprueban el nombre y 
 
 Los cálculos de costos, caja, inventario y tendencias son deterministas. Los gráficos usan la copia del perfil guardada al comenzar la misión. Cada gráfico muestra sus unidades y fuente. Los pronósticos necesitan al menos tres semanas de ventas y explican su método, rango orientativo y confianza. Los cambios de inventario los aplica el usuario en Negocio.
 
+</details>
+
+<details>
+<summary><b>Agentes, archivos y juntas</b></summary>
+
 ## Agentes
 
 - **Archivos y búsqueda:** los números pasan al perfil y los cálculos los hace el código. El texto queda en un índice de búsqueda que cada especialista consulta durante la misión y cita con el nombre del archivo.
 - **Revisión cruzada:** con IA real, otro miembro del equipo revisa cada entregable y puede pedir una corrección.
 - **Sala del equipo:** varios agentes opinan en paralelo, se responden y cierran con acciones que puedes encargar. Hay juntas al terminar el diagnóstico, al subir archivos, en el corte del día y ante avisos urgentes. Una junta de cinco agentes hace 11 llamadas a la IA. Las automáticas se pueden apagar y tienen un tope de cinco por día.
 
+</details>
+
+<details>
+<summary><b>Ventas</b></summary>
+
 ## Ventas
 
 El diagnóstico pregunta cómo vendes: en sucursal activa el punto de venta, en línea activa los pedidos y también puedes usar ambos. El punto de venta registra el método de pago, no procesa cobros. Las ventas bajan existencias y alimentan a los especialistas con un resumen sin datos personales de los clientes. El pronóstico usa solo semanas completas.
+
+</details>
+
+<details>
+<summary><b>Datos, privacidad y límites</b></summary>
 
 ## Persistencia y límites actuales
 
@@ -73,30 +198,32 @@ El registro entrega un código de recuperación que el usuario debe guardar. Cam
 
 La validación con una clave real debe realizarse en el servidor del usuario. Las pruebas automatizadas usan proveedores de prueba controlados. La aplicación informa los errores de autenticación, red y cuota.
 
-## Deploy en Vercel + Neon
+</details>
 
-1. Importa el repositorio como proyecto nuevo en Vercel. `vercel.json` ya define la compilación (`npm run build`), la salida `web/dist` y la función `api/index.mjs` para `/api/*`.
-2. En Storage (Marketplace de Vercel), agrega una base Neon y conéctala al proyecto. Eso define `DATABASE_URL`; las tablas se crean solas en la primera petición.
-3. En Settings → Environment Variables, agrega `ANTHROPIC_API_KEY`.
-4. Despliega. La cookie de sesión se marca `Secure` automáticamente.
+<details>
+<summary><b>Mapa del código</b></summary>
 
-Límites en Vercel: cada misión o junta puede durar hasta 300 s, y los archivos subidos hasta 4 MB.
+| Archivo | Qué hay |
+|---|---|
+| `src/contractor.mjs` | El Contratista: plan, reparto, revisión y cierre |
+| `src/catalog.mjs` | Los quince especialistas |
+| `src/tools/` | Herramientas que usan los agentes |
+| `src/lienzo.mjs` | Tableros interactivos |
+| `src/junta.mjs` | Juntas del equipo |
+| `src/finance.mjs`, `src/analytics.mjs` | Cálculos de costos, caja, inventario y demanda |
+| `src/files.mjs`, `src/library.mjs` | Lectura de archivos e índice de búsqueda |
+| `src/business.mjs`, `src/accounts.mjs` | Perfil del negocio y cuentas |
+| `web/src` | Interfaz en React |
+| `api/index.mjs` | Entrada para Vercel |
 
-## Comprobar
+</details>
 
-```bash
-node --test test/*.test.mjs
-npm run build
-```
+---
 
-El catálogo está en `src/catalog.mjs`, el flujo en `src/contractor.mjs`, el contrato del negocio en `src/business.mjs`, los cálculos en `src/finance.mjs` y `src/analytics.mjs`, la lectura de archivos en `src/files.mjs`, el índice en `src/library.mjs`, las juntas en `src/junta.mjs` y la interfaz en `web/src`. La marca y el avatar del Contratista usan una copia WebP optimizada de `web/public/crewflow-mascot.png`. El original se conserva.
+<div align="center">
 
-## Interfaz simplificada
+Hecho en un hackathon de 48 horas por **Bruno** y **[Juan Pablo](https://github.com/jpablo-gz)**.
 
-Equipo conserva nombres, descripción y color de cada especialista, sin etiquetas de estado ni selector de gestos. Los gestos están activos de forma predeterminada. El inicio muestra únicamente el logo sobre la pregunta.
+**CrewFlow. Tu equipo de IA.**
 
-Los nodos del diagrama abren su tarea concreta y resultado junto al punto de clic; se cierran con Escape, al pulsar fuera o al desplazar la página. No hay panel inferior permanente. El diagrama usa conexiones discretas y una sola señal de progreso.
-
-Punto de venta separa catálogo, cantidades, total y registro del cobro. Pedidos muestra un estado por vez con contadores y tarjetas legibles. Las observaciones del equipo aparecen abiertas por defecto y se pueden plegar. El formulario de Negocio prioriza nombre, sector, etapa y oferta, dejando el contexto y la operación como información opcional. Los datos avanzados previamente guardados se conservan.
-
-Estos componentes se comparten entre las demos y las cuentas con IA configurada.
+</div>
