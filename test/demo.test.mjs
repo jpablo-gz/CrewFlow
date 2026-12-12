@@ -77,7 +77,7 @@ test("servidor sin clave ejecuta el demo completo por SSE sin proveedor", { time
   const base = `http://127.0.0.1:${port}`;
   try {
     let catalog;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 300; i++) {
       try { catalog = await memberFetch(base + "/api/catalog").then((r) => r.json()); break; } catch {}
       await delay(50);
     }

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import ExcelJS from "exceljs";
 import { MXN, PCT, SEMANAS_MES, encabezado, entrada, total, titulo, slug, perfil, xlsx, $, bonito } from "./hoja_calculo.mjs";
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Usa AAAA-MM-DD");
@@ -62,6 +61,7 @@ export default {
     const S = { caja: s0, base: s0 + 1, crec: s0 + 2, costo: s0 + 3, fee: s0 + 4 };
     const gastoFila = (i) => s0 + 5 + i;
 
+    const { default: ExcelJS } = await import("exceljs"); // tarda ~1 s en cargar: solo cuando se usa
     const wb = new ExcelJS.Workbook();
     wb.creator = "CrewFlow";
     const ws = wb.addWorksheet("Flujo de caja", { views: [{ state: "frozen", ySplit: 3, xSplit: 1 }] });

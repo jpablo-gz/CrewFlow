@@ -1,5 +1,4 @@
 import { z } from "zod";
-import ExcelJS from "exceljs";
 import { BusinessSchema, normalizedIdentity as norm } from "../business.mjs";
 
 // Estilo compartido con flujo_caja.mjs.
@@ -90,6 +89,7 @@ export default {
     ].map((x) => ({ nombre: x.nombre, precio: x.precio ?? 0, insumos: x.costo_ingredientes ?? 0, empaque: x.empaque ?? 0, ventas: x.ventas_semana ?? 0 }));
     if (!prods.length) throw new Error("El perfil no tiene productos; pásalos en productos_extra.");
 
+    const { default: ExcelJS } = await import("exceljs"); // tarda ~1 s en cargar: solo cuando se usa
     const wb = new ExcelJS.Workbook();
     wb.creator = "CrewFlow";
 

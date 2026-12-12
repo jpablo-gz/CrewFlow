@@ -12,11 +12,13 @@ export default function Deliverables({ state, onApprove }) {
     <Page>
       <PageHeader title="Entregables" />
       {pending.length > 0 && (
-        <section className="card" aria-labelledby="por-aprobar">
-          <h2 id="por-aprobar">Por aprobar</h2>
+        <section className="approvalGroups" aria-labelledby="por-aprobar">
+          <h2 id="por-aprobar" className="missionSectionTitle">Por aprobar</h2>
           {pending.map(([m, items]) => (
-            <Approvals key={m.id} items={items} approvals={m.approvals} onApprove={(k, v) => onApprove(m.id, k, v)}
-              title={<a className="groupTitle" href={href(`/misiones/${m.id}`)}>{m.need}</a>} />
+            <div key={m.id} className="card">
+              <Approvals items={items} approvals={m.approvals} onApprove={(k, v) => onApprove(m.id, k, v)}
+                title={<a className="groupTitle" href={href(`/misiones/${m.id}`)}>{m.final?.titulo || m.need}</a>} />
+            </div>
           ))}
         </section>
       )}

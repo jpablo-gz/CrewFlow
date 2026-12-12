@@ -306,7 +306,8 @@ export const MISSION_STATUS = {
 
 const sameText = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-// Una decisión repetida (en el resultado final y en un especialista) se cuenta y se muestra una vez.
+// El resultado final ya reúne lo que pidieron los especialistas: lo suyo solo cuenta mientras no haya final.
+// Una decisión repetida se cuenta y se muestra una vez.
 export function pendingApprovals(m) {
   const seen = new Set();
   const items = [];
@@ -317,8 +318,8 @@ export function pendingApprovals(m) {
       seen.add(n);
       if (!m.approvals[prefix + i]) items.push({ key: prefix + i, text: t, source });
     });
-  add(m.final?.decisiones_para_aprobar, "resultado", "final-");
-  for (const [id, d] of Object.entries(m.entregables)) add(d.decisiones_para_aprobar, id, `${id}-`);
+  if (m.final) add(m.final.decisiones_para_aprobar, "resultado", "final-");
+  else for (const [id, d] of Object.entries(m.entregables)) add(d.decisiones_para_aprobar, id, `${id}-`);
   return items;
 }
 

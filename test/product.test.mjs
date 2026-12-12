@@ -362,14 +362,19 @@ test("el Contratista incorpora refuerzos automáticamente durante la ejecución"
   assert.equal(out.equipo.length, 3);
 });
 
-test("las decisiones repetidas entre resultado y especialistas se aprueban una sola vez", () => {
+test("con resultado final solo cuentan sus decisiones; sin él, las de los especialistas sin repetir", () => {
   let state = reducer({ missions: {}, order: [] }, ["create", { id: "m", need: "n", profile: emptyBusiness() }]);
-  state.missions.m.final = { decisiones_para_aprobar: ["Comprar 5 kg de café.", "Subir precio"] };
+  const keys = () => pendingApprovals(state.missions.m).map((p) => p.key);
   state.missions.m.entregables = {
     proveedores_compras: { decisiones_para_aprobar: ["comprar 5 KG de cafe", "Pedir a la cooperativa"] },
-    analista_financiero: { decisiones_para_aprobar: ["Subir  precio!"] },
+    analista_financiero: { decisiones_para_aprobar: ["Comprar 5 kg  de café.", "Subir precio"] },
   };
-  assert.deepEqual(pendingApprovals(state.missions.m).map((p) => p.key), ["final-0", "final-1", "proveedores_compras-1"]);
-  state = reducer(state, ["approve", { id: "m", key: "final-0", value: "ok" }]);
-  assert.deepEqual(pendingApprovals(state.missions.m).map((p) => p.key), ["final-1", "proveedores_compras-1"]);
+  assert.deepEqual(keys(), ["proveedores_compras-0", "proveedores_compras-1", "analista_financiero-1"]);
+  state.missions.m.final = { decisiones_para_aprobar: ["Comprar 5 kg de café", "Subir precio", "subir  precio!"] };
+  assert.deepEqual(keys(), ["final-0", "final-1"]);
+  // "Aprobar todo": un approve por clave, seguidos.
+  for (const key of keys()) state = reducer(state, ["approve", { id: "m", key, value: "ok" }]);
+  assert.deepEqual(keys(), []);
+  state.missions.m.final = { decisiones_para_aprobar: [] };
+  assert.deepEqual(keys(), []);
 });

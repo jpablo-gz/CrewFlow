@@ -110,7 +110,7 @@ test(
     const base = `http://127.0.0.1:${port}`;
     try {
       let ready = false;
-      for (let attempt = 0; attempt < 60; attempt++) {
+      for (let attempt = 0; attempt < 300; attempt++) {
         try {
           const res = await memberFetch(base + "/api/catalog");
           if (res.ok) {

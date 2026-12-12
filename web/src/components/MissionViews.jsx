@@ -46,12 +46,19 @@ export const Source = (f) =>
 // items: textos (clave prefix + i) o { key, text } de pendingApprovals.
 export function Approvals({ items, approvals, onApprove, prefix, title = "Requiere tu aprobación" }) {
   if (!items?.length) return null;
+  const rows = items.map((item, i) => ({ key: item.key ?? prefix + i, text: item.text ?? item }));
+  const pending = rows.filter((r) => !approvals[r.key]);
   return (
     <div className="approvals">
-      <h4>{title}</h4>
-      {items.map((item, i) => {
-        const key = item.key ?? prefix + i;
-        const d = item.text ?? item;
+      <div className="approvalsHead">
+        <h4>{title}</h4>
+        {pending.length > 1 && (
+          <button className="btn ghost sm" onClick={() => pending.forEach((r) => onApprove(r.key, "ok"))} aria-label={`Aprobar todo: ${pending.length} decisiones`}>
+            <Check size={14} /> Aprobar todo
+          </button>
+        )}
+      </div>
+      {rows.map(({ key, text: d }) => {
         const v = approvals[key];
         return (
           <div key={key} className={`approval ${v || ""}`}>
@@ -73,6 +80,7 @@ export function Approvals({ items, approvals, onApprove, prefix, title = "Requie
                 <button
                   className="yes"
                   onClick={() => onApprove(key, "ok")}
+                  title="Aprobar"
                   aria-label={`Aprobar: ${d}`}
                 >
                   <Check size={15} />
@@ -80,7 +88,8 @@ export function Approvals({ items, approvals, onApprove, prefix, title = "Requie
                 <button
                   className="no"
                   onClick={() => onApprove(key, "change")}
-                  aria-label={`Marcar para cambios: ${d}`}
+                  title="Pedir cambios"
+                  aria-label={`Pedir cambios: ${d}`}
                 >
                   <RotateCcw size={14} />
                 </button>
@@ -90,8 +99,9 @@ export function Approvals({ items, approvals, onApprove, prefix, title = "Requie
               <button
                 className="btn ghost sm"
                 onClick={() => onApprove(key, null)}
+                aria-label={`Reabrir decisión: ${d}`}
               >
-                Reabrir decisión
+                Reabrir
               </button>
             )}
           </div>
