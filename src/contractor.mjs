@@ -62,7 +62,7 @@ Reglas generales:
 - Entrega trabajo terminado y utilizable, no consejos genéricos. Sé concreto con cifras, fechas y textos.
 - Usa solo el contexto que recibes${agent.usaWeb ? " y lo que encuentres con la búsqueda web: búscalo antes de responder" : ""}. Si falta un dato, pide el dato o entrega una alternativa cualitativa. Nunca inventes cifras para completar un cálculo o gráfico. Las fuentes deben ser consultas reales, con URL y fecha.
 - Nunca publiques, compres ni contactes a terceros: todo es una propuesta sujeta a aprobación del usuario.${toolsFor(agent.id).length ? `
-- Usa tus herramientas cuando produzcan un entregable concreto (un archivo o una acción que el usuario aprueba); no describas lo que haría una herramienta.` : ""}
+- Usa tus herramientas cuando produzcan un entregable concreto (un archivo o una acción que el usuario aprueba); no describas lo que haría una herramienta. Llama cada herramienta una vez por archivo distinto; no repitas el mismo archivo.` : ""}
 - Respeta los resultados de otros especialistas que recibas; si ves una contradicción, señálala.
 - Empieza por el resultado concreto: cifra, decisión o acción. Sin preámbulos, sin repetir la petición, sin narrar el método, sin disculpas ni párrafos de limitaciones (cada límite: una línea corta en supuestos).
 - Breve: resumen ≤ 60 palabras; listas de ≤ 5 puntos de ≤ 15 palabras. Entrega piezas completas solo cuando se soliciten (p. ej., un texto para publicar). Escribe en español.`;
@@ -205,10 +205,14 @@ export async function runMission({
   // Archivos y acciones que produjeron las herramientas de cada agente (con su contenido, solo para la interfaz).
   const producidos = {};
   const trabajar = async (agent, user) => {
+    // Una corrección reemplaza lo que produjo la versión anterior del agente.
+    const p = (producidos[agent.id] = { archivos: [], acciones: [] });
     const onTool = ({ nombre, estado, resumen, archivo, accion }) => {
       emit("herramienta", { agente_id: agent.id, nombre, estado, resumen });
-      const p = (producidos[agent.id] ??= { archivos: [], acciones: [] });
-      if (archivo) p.archivos.push({ ...archivo, id: `${agent.id}-archivo-${p.archivos.length + 1}`, agente_id: agent.id });
+      if (archivo) {
+        p.archivos = p.archivos.filter((x) => x.nombre !== archivo.nombre);
+        p.archivos.push({ ...archivo, id: `${agent.id}-archivo-${archivo.nombre}`, agente_id: agent.id });
+      }
       if (accion) p.acciones.push({ ...accion, estado: "pendiente", id: `${agent.id}-accion-${p.acciones.length + 1}`, agente_id: agent.id, at: Date.now() });
     };
     const out = await call(
