@@ -225,3 +225,5 @@
 .svPago > b { font-size: 20px; }
 .svPedido footer { border-top: 1px solid var(--line); padding-top: 12px; }
 @media (max-width: 720px) { .svTabs { margin: 0; padding: 0; } .svGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .svColumna { padding: 12px; } }
+
+.svCierre { margin-top: 24px; margin-bottom: 12px; }

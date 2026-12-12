@@ -351,7 +351,7 @@ export function teamLevels(team) {
 }
 
 // Archivos y acciones externas que produjeron las herramientas de los agentes.
-export const missionFiles = (m) => Object.values(m?.entregables || {}).flatMap((d) => d.archivos || []);
+export const missionFiles = (m) => Object.values(m?.entregables || {}).flatMap((d) => d.archivos || []).map((f) => ({ ...f, negocio: m.profile?.nombre }));
 export const missionActions = (m) =>
   Object.values(m?.entregables || {}).flatMap((d) => d.acciones || [])
     .map((a) => ({ ...a, estado: m.approvals?.[`accion-${a.id}`] || a.estado }));

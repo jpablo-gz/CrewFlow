@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
+import { flushWorkspace } from "../lib/accountStorage.js";
 import { Page, PageHeader } from "../components/ui.jsx";
 import BusinessFiles from "../components/BusinessFiles.jsx";
 import SellMode from "../components/SellMode.jsx";
@@ -118,6 +120,15 @@ export default function Business({ profile, mode, onSave, onFiles }) {
     };
   });
   const [feedback, setFeedback] = useState("");
+  const [saveStatus, setSaveStatus] = useState("idle");
+  const saveTimer = useRef(null);
+  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  const markSaved = () => {
+    clearTimeout(saveTimer.current);
+    setFeedback("");
+    setSaveStatus("saved");
+    saveTimer.current = setTimeout(() => setSaveStatus("idle"), 2000);
+  };
   const [version, setVersion] = useState(0);
   const questions = businessQuestions(form);
   const set = (key, value) => setForm((p) => ({ ...p, [key]: value }));
@@ -130,16 +141,21 @@ export default function Business({ profile, mode, onSave, onFiles }) {
         i === index ? { ...row, [field]: value } : row,
       ),
     );
-  const save = (event) => {
+  const save = async (event) => {
     event.preventDefault();
     try {
       if (!questions.ready) {
         setFeedback("Completa nombre, sector y etapa.");
         return;
       }
-      onSave(form);
-      setFeedback("Perfil guardado.");
+      clearTimeout(saveTimer.current);
+      setSaveStatus("saving");
+      setFeedback("");
+      await onSave(form);
+      await flushWorkspace();
+      markSaved();
     } catch (error) {
+      setSaveStatus("idle");
       setFeedback(
         "No se pudo guardar. Revisa los campos y el almacenamiento del navegador.",
       );
@@ -464,11 +480,12 @@ export default function Business({ profile, mode, onSave, onFiles }) {
               )}
           </details>
         )}
-        <p role="status">{feedback}</p>
-        <div className="formActions">
-          <button className="btn primary" type="submit">
-            Guardar perfil
+        <div className="formActions profileSaveActions">
+          <button className={`btn primary profileSave ${saveStatus}`} type="submit" disabled={saveStatus === "saving"} aria-live="polite">
+            {saveStatus === "saved" && <Check size={17} aria-hidden="true" />}
+            {saveStatus === "saved" ? "Guardado" : saveStatus === "saving" ? "Guardando…" : "Guardar perfil"}
           </button>
+          {feedback && <p className="profileFeedback" role="alert">{feedback}</p>}
         </div>
         <p className="muted">
           Tu información se guarda en tu cuenta. Puedes exportar una copia
@@ -478,12 +495,13 @@ export default function Business({ profile, mode, onSave, onFiles }) {
       <BusinessFiles
         mode={mode}
         profile={questions.ready ? form : profile}
-        onSave={(next, hallazgos) => {
-          onFiles(next, hallazgos);
+        onSave={async (next, hallazgos) => {
+          await onFiles(next, hallazgos);
+          await flushWorkspace();
           setForm(next);
           // Los selectores recuerdan su opción; se reinician con los datos nuevos.
           setVersion((v) => v + 1);
-          setFeedback("Perfil guardado con los datos de tus archivos.");
+          markSaved();
         }}
       />
     </Page>

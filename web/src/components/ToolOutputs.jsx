@@ -4,6 +4,8 @@ import { CalendarDays, Download, ExternalLink, File, FileImage, FileSpreadsheet,
 import { AgentIcon, Recorte, StatusPill } from "./ui.jsx";
 import { SHORT } from "../lib/agents.js";
 import { missionActions, timeAgo } from "../lib/store.js";
+import { useEffect, useRef, useState } from "react";
+import { fileDisplayName } from "../lib/fileNames.js";
 
 const dataUrl = (f) => `data:${f.tipo || "application/octet-stream"};base64,${f.base64}`;
 const kb = (f) => `${Math.max(1, Math.round((f.base64?.length || 0) * 0.75 / 1024))} KB`;
@@ -31,6 +33,7 @@ function vistaDe(f) {
 }
 
 export function Archivos({ files, title = "Archivos" }) {
+  const [preview, setPreview] = useState(null);
   if (!files?.length) return null;
   const todo = () => files.forEach((f) => {
     const a = document.createElement("a");
@@ -52,16 +55,33 @@ export function Archivos({ files, title = "Archivos" }) {
             <article key={f.id} className="card fileCard">
               <header>
                 <span className="fileIcon"><Icon size={20} /></span>
-                <span className="fileName"><b>{f.nombre}</b><small>{kb(f)}</small></span>
+                <span className="fileName"><b title={f.nombre}>{fileDisplayName(f.nombre, f.negocio)}</b><small>{f.nombre?.split(".").at(-1)?.toUpperCase()} · {kb(f)}</small></span>
               </header>
-              {vista && <details><summary aria-label={`Vista previa de ${f.nombre}`}>Vista previa</summary>{vista}</details>}
-              <a className="btn ghost sm" href={dataUrl(f)} download={f.nombre} aria-label={`Descargar ${f.nombre}`}><Download size={14} /> Descargar</a>
+              <footer>
+                {vista && <button type="button" className="filePreviewButton" onClick={() => setPreview(f)} aria-label={`Vista previa de ${f.nombre}`}>Vista previa</button>}
+                <a className="btn ghost sm" href={dataUrl(f)} download={f.nombre} aria-label={`Descargar ${f.nombre}`}><Download size={14} /> Descargar</a>
+              </footer>
             </article>
           );
         })}
       </div>
+      {preview && <FilePreview file={preview} onClose={() => setPreview(null)} />}
     </section>
   );
+}
+
+function FilePreview({ file, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return <dialog ref={ref} className="filePreviewDialog" aria-label={`Vista previa de ${file.nombre}`}
+    onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <header><h3>{fileDisplayName(file.nombre, file.negocio)}</h3><button type="button" className="iconButton" onClick={onClose} aria-label="Cerrar vista previa"><X size={18} /></button></header>
+    {vistaDe(file)}
+  </dialog>;
 }
 
 const ESTADO = {
