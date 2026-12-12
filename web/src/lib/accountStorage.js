@@ -9,7 +9,6 @@ let writer = null;
 let failure = "";
 
 export async function accountFetch(url, options = {}) {
-  if (storeDemo) return new Response("Demo local", {status:404});
   const headers = new Headers(options.headers);
   if (owner) headers.set("X-Crew-Account", owner);
   const response = await fetch(url, { ...options, headers });

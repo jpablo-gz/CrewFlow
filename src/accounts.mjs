@@ -57,14 +57,20 @@ function session(req,res,user,token=secret()) {
   cookie(res,token,week);
   return Promise.all(writes);
 }
-const attempts=new Map();
-function allowed(ip) {
-  const now=Date.now();
-  for(const [k,v] of attempts) if(v.until<=now) attempts.delete(k);
-  const entry=attempts.get(ip) || {count:0,until:now+600000};
-  attempts.set(ip,entry);
-  return ++entry.count<=40;
+// Ventana fija por clave; vive en la memoria de cada instancia.
+export function limiter(max,ms) {
+  const attempts=new Map();
+  return key=>{
+    const now=Date.now();
+    for(const [k,v] of attempts) if(v.until<=now) attempts.delete(k);
+    const entry=attempts.get(key) || {count:0,until:now+ms};
+    attempts.set(key,entry);
+    return ++entry.count<=max;
+  };
 }
+const allowed=limiter(40,600000);
+// En Vercel todas las peticiones llegan por su proxy, que pone la IP real del cliente.
+export const clientIp=req=>process.env.VERCEL ? String(req.headers["x-forwarded-for"]).split(",")[0] : req.socket.remoteAddress;
 export async function accountRoute(req,res,path,readBody,user) {
   const fail=(status,message)=>respond(res,status,{message});
   if(path==="/api/account" && req.method==="GET") return respond(res,200,{user:user||null});
@@ -90,8 +96,7 @@ export async function accountRoute(req,res,path,readBody,user) {
     return respond(res,200,{ok:true});
   }
   if(!["register","login","recover","password"].includes(action)) return fail(404,"No encontrado.");
-  // En Vercel todas las peticiones llegan por su proxy, que pone la IP real del cliente.
-  if(!allowed(process.env.VERCEL ? String(req.headers["x-forwarded-for"]).split(",")[0] : req.socket.remoteAddress)) return fail(429,"Demasiados intentos. Vuelve a probar en diez minutos.");
+  if(!allowed(clientIp(req))) return fail(429,"Demasiados intentos. Vuelve a probar en diez minutos.");
   let body;
   try {body=JSON.parse(await readBody(req,8192));} catch {}
   if(!body || typeof body.password!=="string" || body.password.length>256) return fail(400,"Revisa la contraseña.");

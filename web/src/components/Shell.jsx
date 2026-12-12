@@ -3,6 +3,7 @@ import { href } from "../lib/router.js";
 import { AgentIcon } from "./ui.jsx";
 import { byId } from "../lib/agents.js";
 import { openCrew } from "../lib/crew.js";
+import { storeDemo } from "../lib/accountStorage.js";
 
 export const NAV = [
   { id: "", label: "Principal", icon: Compass },
@@ -21,7 +22,7 @@ const Logo = () => (
 );
 
 export default function Shell({ section, badges, profile, mode, worker, accountAction, children }) {
-  const modeLabel = mode?.modo === "claude" ? `Claude · ${mode.modelo}` : mode?.modo === "demo" ? "Modo demo" : mode ? "IA pendiente" : "Conectando…";
+  const modeLabel = mode?.modo === "claude" ? (storeDemo ? "Tienda de ejemplo · Claude" : `Claude · ${mode.modelo}`) : mode?.modo === "demo" ? "Modo demo" : mode ? "IA pendiente" : "Conectando…";
   const nav = NAV.filter((n) => n.id !== "ventas" || profile.modalidad !== "ninguna");
   const workerName = worker && (byId[worker.id]?.nombre || "Contratista");
   return (

@@ -94,7 +94,15 @@ test("servidor sin clave ejecuta el demo completo por SSE sin proveedor", { time
     assert.ok(!stream.includes("event: error"));
     const reparar = (body, f = memberFetch) => f(base + "/api/lienzo/reparar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const vista = { agente: "analista_financiero", titulo: "T", html: "<p>x</p>", error: "e", data: {} };
-    assert.equal((await reparar(vista, fetch)).status, 401);
+    // Sin cuenta (tiendas de ejemplo): mismo servidor, con un límite de 20 POST por IP y hora.
+    const anon = await fetch(base + "/api/mission", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ need: "Ayúdame a organizar mi negocio", profile }) });
+    assert.equal(anon.status, 200);
+    assert.match(await anon.text(), /event: final/);
+    assert.equal((await reparar(vista, fetch)).status, 503);
+    assert.equal((await fetch(base + "/api/workspace")).status, 401);
+    assert.equal((await fetch(base + "/api/workspace", { method: "PUT", body: "{}" })).status, 401);
+    for (let i = 2; i < 20; i++) assert.equal((await reparar({}, fetch)).status, 400);
+    assert.equal((await reparar(vista, fetch)).status, 429);
     assert.equal((await reparar({ ...vista, html: "x".repeat(20001) })).status, 400);
     assert.equal((await reparar(vista)).status, 503);
   } finally {

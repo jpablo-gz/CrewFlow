@@ -25,7 +25,7 @@ test("acceso, aislamiento por cuenta, concurrencia y recuperaciÃ³n con revocaciÃ
     return {...await res.json(),cookie:res.headers.get("set-cookie").split(";")[0],password};
   };
   const a=await register("a@example.test"), b=await register("b@example.test");
-  assert.equal((await call("mission","POST",{})).status,401);
+  assert.equal((await call("mission","POST",{})).status,400);
   assert.equal((await call("workspace")).status,401);
   const item={key:"crewflow.business.v1",value:"private",version:0};
   const write=()=>call("workspace","PUT",item,a.cookie,{"x-crew-account":a.user.id});

@@ -1,4 +1,4 @@
-import { accountRoute, currentUser } from "./src/accounts.mjs";
+import { accountRoute, currentUser, limiter, clientIp } from "./src/accounts.mjs";
 // Servidor local de CrewFlow: sirve la interfaz y transmite el avance de cada misión (SSE).
 import http from "node:http";
 import fs from "node:fs";
@@ -42,6 +42,7 @@ const DEMO = process.env.CREWFLOW_DEMO === "1" ||
   (!process.env.ANTHROPIC_API_KEY && process.env.CREWFLOW_DEMO !== "0");
 const CONFIGURED = !DEMO && !!process.env.ANTHROPIC_API_KEY;
 const mode = DEMO ? "demo" : CONFIGURED ? "claude" : "pending";
+const guestAllowed = limiter(20, 3600000);
 const catalogResponse = JSON.stringify({
   missionProtocol: "direct-v1",
   areas: AREAS,
@@ -199,11 +200,21 @@ async function handleRequest(req, res) {
   }
   if (url.pathname === "/api/account" || url.pathname.startsWith("/api/account/"))
     return accountRoute(req,res,url.pathname,readBody,user);
-  if (!user) { res.writeHead(401); return res.end("Inicia sesión."); }
-  if (url.pathname === "/api/workspace") return accountRoute(req,res,url.pathname,readBody,user);
+  if (url.pathname === "/api/workspace") {
+    if (!user) { res.writeHead(401); return res.end("Inicia sesión."); }
+    return accountRoute(req,res,url.pathname,readBody,user);
+  }
+  // Las tiendas de ejemplo se usan sin cuenta: lo anónimo va a un espacio "invitado", separado por negocio.
+  // shortcut: límite en memoria de cada instancia serverless, cámbialo por uno en la base si hay abuso real.
+  if (!user && req.method === "POST" && !guestAllowed(clientIp(req))) {
+    req.resume();
+    res.writeHead(429);
+    return res.end("Llegaste al límite de la tienda de ejemplo. Vuelve a intentarlo en una hora.");
+  }
+  const owner = user?.id ?? "invitado";
 
   if (url.pathname === "/api/files" || url.pathname.startsWith("/api/files/"))
-    return handleFiles(req, res, url, user.id);
+    return handleFiles(req, res, url, owner);
 
   if (req.method === "POST" && url.pathname === "/api/lienzo/reparar") {
     const body = await readBody(req, 80000);
@@ -244,7 +255,7 @@ async function handleRequest(req, res) {
       return juntaHandler(req, res, {
         body: await readBody(req),
         llm: DEMO ? null : structuredCall,
-        buscar: CONFIGURED ? (id,text) => search(user.id + ":" + id,text) : null,
+        buscar: CONFIGURED ? (id,text) => search(owner + ":" + id,text) : null,
         friendlyError,
       });
     const body = await readBody(req);
@@ -322,7 +333,7 @@ async function handleRequest(req, res) {
         emit,
         signal: controller.signal,
         // La demo no lee documentos: decir que los consultó sería falso.
-        buscar: CONFIGURED && profile.id ? (text) => search(user.id + ":" + profile.id, text) : undefined,
+        buscar: CONFIGURED && profile.id ? (text) => search(owner + ":" + profile.id, text) : undefined,
         modeloRevision: CONFIGURED ? FAST_MODEL : undefined,
         modeloLienzo: AGENT_MODEL,
         modeloAgentes: CONFIGURED ? AGENT_MODEL : undefined,

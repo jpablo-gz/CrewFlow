@@ -15,7 +15,7 @@ async function start() {
   }
   createRoot(document.getElementById("root")).render(
     <StrictMode>{storeDemo
-      ? <App accountAction={<a className="accountTrigger" href="/">Salir de la demo</a>} />
+      ? <App accountAction={<a className="accountTrigger" href="/">Salir del ejemplo</a>} />
       : location.hash.startsWith("#/") || new URLSearchParams(location.search).get("vista") === "acceso"
         ? <Account /> : <Landing />}</StrictMode>
   );
