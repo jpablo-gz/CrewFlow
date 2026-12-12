@@ -109,6 +109,13 @@ function missionReducer(s, type, d) {
         charla: talk(s, { tipo: "documentos", de: d.agente_id, texto: consulted(nuevas) }),
       };
     }
+    // Uso de una herramienta: "usando" abre una entrada y "lista"/"error" la completa.
+    case "herramienta": {
+      const charla = s.charla || [];
+      const i = charla.findLastIndex((c) => c.tipo === "herramienta" && c.de === d.agente_id && c.nombre === d.nombre && c.estado === "usando");
+      const entry = { tipo: "herramienta", de: d.agente_id, nombre: d.nombre, estado: d.estado, texto: d.resumen || "" };
+      return { ...s, charla: d.estado !== "usando" && i >= 0 ? charla.with(i, entry) : [...charla, entry] };
+    }
     case "refuerzo":
       return {
         ...s,
@@ -340,6 +347,13 @@ export function teamLevels(team) {
   team.forEach((m) => get(m.agente_id));
   return level;
 }
+
+// Archivos y acciones externas que produjeron las herramientas de los agentes.
+export const missionFiles = (m) => Object.values(m?.entregables || {}).flatMap((d) => d.archivos || []);
+export const missionActions = (m) =>
+  Object.values(m?.entregables || {}).flatMap((d) => d.acciones || [])
+    .map((a) => ({ ...a, estado: m.approvals?.[`accion-${a.id}`] || a.estado }));
+export const toolUses = (m, id) => (m?.charla || []).filter((c) => c.tipo === "herramienta" && c.de === id);
 
 // "Consultó ventas.xlsx, hoja Ventas"
 export const consulted = (fuentes) =>

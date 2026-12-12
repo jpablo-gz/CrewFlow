@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { ToolChip } from "./ui.jsx";
 
 // Fuera del lienzo: no se recorta por el zoom o los bordes del diagrama.
-export default function AgentPopover({ anchor, title, task, summary, onClose }) {
+export default function AgentPopover({ anchor, title, task, summary, tools, onClose }) {
   const ref = useRef(null);
   const [position, setPosition] = useState({ left: anchor.x + 14, top: anchor.y + 14 });
   useLayoutEffect(() => {
@@ -27,5 +28,6 @@ export default function AgentPopover({ anchor, title, task, summary, onClose }) 
     <header><strong>{title}</strong><button onClick={onClose} aria-label="Cerrar resumen"><X size={16} /></button></header>
     {task && <p>{task}</p>}
     {summary && summary !== task && <p className="agentOutcome">{summary}</p>}
+    {tools?.length > 0 && <p className="toolChips">{tools.map((h, i) => <ToolChip key={i} h={h} />)}</p>}
   </aside>, document.body);
 }

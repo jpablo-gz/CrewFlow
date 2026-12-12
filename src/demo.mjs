@@ -3,7 +3,8 @@
 // configure el usuario. La simulación se identifica en la navegación y metadatos.
 import { catalog, byId } from "./catalog.mjs";
 import { PlanSchema, DeliverableSchema, IntegrationSchema } from "./schemas.mjs";
-import { simulationResult, simulationDeliverable, simulationTask, demoLienzos } from "./demo-content.mjs";
+import { simulationResult, simulationDeliverable, simulationTask, demoLienzos, demoAccion } from "./demo-content.mjs";
+import { runTool } from "./tools/index.mjs";
 import { LienzoSchema } from "./lienzo.mjs";
 
 const lower = (s) => (s || "").toLowerCase();
@@ -66,11 +67,24 @@ function demoPlan({ need }) {
   };
 }
 
+const DEMO_CONSULTA = { analista_financiero: "por_producto", planificador_operaciones: "por_semana", prediccion_demanda: "por_semana", ventas_conversion: "por_canal", proveedores_compras: "por_producto" };
+
 export function createDemoCall({ delay = 900 } = {}) {
-  return async ({ schema, context, signal }) => {
+  return async ({ schema, context, signal, tools = [], onTool }) => {
     await pause(signal, schema === DeliverableSchema ? delay * 1.8 : delay);
     if (schema === PlanSchema) return schema.parse(demoPlan(context));
-    if (schema === DeliverableSchema) return schema.parse(simulationDeliverable(context));
+    if (schema === DeliverableSchema) {
+      // Herramientas de muestra: la consulta de ventas es real; la acción externa es un borrador.
+      if (tools.some((t) => t.name === "consultar_ventas"))
+        await runTool({ id: "demo", name: "consultar_ventas", input: { consulta: DEMO_CONSULTA[context.agentId] || "resumen", exportar: true } }, tools, { profile: context.profile, agentId: context.agentId }, onTool, signal);
+      const accion = demoAccion(context);
+      if (accion) {
+        onTool?.({ nombre: "whatsapp_mensaje", estado: "usando" });
+        await pause(signal, delay / 2);
+        onTool?.({ nombre: "whatsapp_mensaje", estado: "lista", resumen: "Mensaje listo para enviar cuando lo apruebes.", accion });
+      }
+      return schema.parse(simulationDeliverable(context));
+    }
     // Solo algunos agentes tienen vista de muestra; html vacío = sin vista.
     if (schema === LienzoSchema) return demoLienzos[context.agentId] ?? { titulo: "", html: "" };
     if (schema === IntegrationSchema) return schema.parse(simulationResult(context));

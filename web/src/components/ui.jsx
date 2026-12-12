@@ -40,6 +40,15 @@ export function AgentIcon({ id, size = 40, ...props }) {
   );
 }
 
+// Uso de una herramienta: "🔧 nombre · resumen".
+export function ToolChip({ h }) {
+  return (
+    <span className={`toolChip ${h.estado}`} title={h.texto}>
+      🔧 {h.nombre}{h.texto ? ` · ${h.texto.length > 140 ? h.texto.slice(0, 139) + "…" : h.texto}` : h.estado === "usando" ? " · usando…" : ""}
+    </span>
+  );
+}
+
 // k: active | waiting | approval | done | paused | interrupted | error | idle
 export function StatusPill({ k, children }) {
   return (

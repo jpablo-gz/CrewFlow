@@ -543,3 +543,34 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 .businessForm > .disclosure { padding: 18px 22px; }
 .businessForm > .disclosure > summary { padding: 0; }
 .businessForm .selectField { min-width: 0; }
+
+/* Herramientas de los agentes: chips, archivos y acciones fuera de CrewFlow */
+.toolChip { display: inline-block; max-width: 100%; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; line-height: 1.4; color: var(--ink); background: var(--bg-2); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.toolChip.usando { color: var(--primary-ink); background: var(--primary-soft); border-color: #d1e0ff; }
+.toolChip.error { color: var(--err); background: var(--err-soft); border-color: #fecdca; }
+.toolChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.toolSection { margin-top: 28px; }
+.toolSectionHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.toolSectionHead .btn, .fileCard .btn, .actionBtns .btn { display: inline-flex; align-items: center; gap: 6px; }
+.fileGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.fileCard { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 20px; min-width: 0; }
+.fileCard header { display: flex; align-items: center; gap: 10px; }
+.fileCard .btn { align-self: flex-start; margin-top: auto; }
+.fileIcon { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--primary-ink); background: var(--primary-soft); }
+.fileName { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fileName b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.fileName small { color: var(--muted); font-size: 12px; }
+.fileTable { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.fileTable table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fileTable th, .fileTable td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.fileTable th { color: var(--muted); font-weight: 500; background: var(--bg-2); }
+.fileTable tr:last-child td { border-bottom: 0; }
+.fileList { margin: 0; padding-left: 18px; font-size: 13px; }
+.fileThumb { width: 100%; max-height: 160px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+.actionList { padding: 6px 16px; border-radius: 20px; }
+.actionRow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.actionRow:last-child { border-bottom: 0; }
+.actionText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.actionText small { color: var(--muted); font-size: 12px; }
+.actionText p { margin: 2px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.actionBtns { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px; }

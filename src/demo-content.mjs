@@ -128,6 +128,13 @@ export function simulationDeliverable({ agentId, need, profile }) {
   };
 }
 
+// Acción externa de muestra para quien prepara la campaña: un mensaje que solo se abre al aprobarlo.
+export function demoAccion({ agentId, profile = {} }) {
+  if (agentId !== "planificador_campanas") return null;
+  const texto = `¡Hola! Esta semana en ${profile.nombre || "nuestro negocio"} tenemos una promoción para ti. Escríbenos para apartar la tuya.`;
+  return { servicio: "WhatsApp", titulo: "Aviso de la promoción", detalle: texto, url: `https://wa.me/?text=${encodeURIComponent(texto)}`, estado: "pendiente" };
+}
+
 // Actualiza únicamente los placeholders del demo anterior, conservando el historial.
 export function refreshSimulation(mission) {
   if (mission.modo !== "demo" || !mission.simulationVersion || mission.simulationVersion >= 2) return mission;

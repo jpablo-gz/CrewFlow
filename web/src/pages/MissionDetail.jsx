@@ -6,8 +6,9 @@ import Lienzo from "../components/Lienzo.jsx";
 import TeamTalk from "../components/TeamTalk.jsx";
 import { AgentIcon, contributorsOf, Empty, Page } from "../components/ui.jsx";
 import { Approvals, ResultBody } from "../components/MissionViews.jsx";
+import { Archivos, FueraDeCrewFlow } from "../components/ToolOutputs.jsx";
 import { byId, CATALOG } from "../lib/agents.js";
-import { effective, teamLevels } from "../lib/store.js";
+import { effective, missionFiles, teamLevels, toolUses } from "../lib/store.js";
 import { href } from "../lib/router.js";
 const loadCanvas = () => import("../components/FlowCanvas.jsx");
 const FlowCanvas = lazy(loadCanvas);
@@ -99,7 +100,7 @@ export default function MissionDetail({ m, onApprove, onRetry, onLienzo }) {
         </div>
         {selected && <AgentPopover anchor={selected} title={title} task={task && (m.modo === "demo" ? simulationTask(id, m.need) : task.mision)}
           summary={(task && m.modo === "demo" ? null : output?.resumen) || (id === "contratista" ? m.plan?.interpretacion : id === "resultado" ? m.final?.titulo : output ? "" : "El resultado aparecerá al terminar esta tarea.")}
-          onClose={closePopover} />}
+          tools={toolUses(m, id)} onClose={closePopover} />}
           {["error", "canceled"].includes(m.phase) && (
             <div className="diagramError" role="alert">
               <AgentIcon id="contratista" size={56} alt="" />
@@ -146,6 +147,8 @@ export default function MissionDetail({ m, onApprove, onRetry, onLienzo }) {
           <Lienzo m={m} onLienzo={onLienzo} />
         </section>
       )}
+      <Archivos files={missionFiles(m)} />
+      <FueraDeCrewFlow m={m} onApprove={onApprove} />
       <TeamTalk charla={m.charla} live={m.phase === "running"} />
     </Page>
   );

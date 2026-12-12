@@ -99,8 +99,15 @@ export function kpisDe(c) {
   return k;
 }
 
+/** Resultado sin el contenido de archivos ni acciones: al modelo, revisores y lienzo solo llegan sus nombres. */
+export const soloNombres = ({ archivos, acciones, ...r }) => ({
+  ...r,
+  ...(archivos?.length && { archivos: archivos.map((a) => a.nombre) }),
+  ...(acciones?.length && { acciones_externas: acciones.map((a) => `${a.servicio}: ${a.titulo}`) }),
+});
+
 /** window.DATA de una vista: el resultado del agente, su contexto y lo ya listo para graficar. */
-export const datosLienzo = (resultado, contexto) => ({ resultado, contexto: contexto ?? null, kpis: kpisDe(contexto), series: seriesDe(contexto) });
+export const datosLienzo = (resultado, contexto) => ({ resultado: soloNombres(resultado), contexto: contexto ?? null, kpis: kpisDe(contexto), series: seriesDe(contexto) });
 
 /** Rutas reales de DATA con tipo y un ejemplo, para que el modelo no adivine. */
 export function formaDe(v, ruta = "DATA", out = []) {

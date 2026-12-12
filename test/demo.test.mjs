@@ -64,7 +64,7 @@ test("las simulaciones nuevas persisten y se aíslan por negocio", (t) => {
   assert.deepEqual(businessState(restored, { ...profile, id: "other" }).order, []);
 });
 
-test("servidor sin clave ejecuta el demo completo por SSE sin proveedor", { timeout: 15000 }, async () => {
+test("servidor sin clave ejecuta el demo completo por SSE sin proveedor", { timeout: 30000 }, async () => {
   const reservation = http.createServer();
   await new Promise((resolve) => reservation.listen(0, "127.0.0.1", resolve));
   const port = reservation.address().port;

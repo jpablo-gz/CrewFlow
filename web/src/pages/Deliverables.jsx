@@ -1,8 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import { ContributorPortraits, Empty, Page, PageHeader } from "../components/ui.jsx";
 import { Approvals } from "../components/MissionViews.jsx";
+import { Archivos } from "../components/ToolOutputs.jsx";
 import { href } from "../lib/router.js";
-import { allDeliverables, pendingApprovals } from "../lib/store.js";
+import { allDeliverables, missionFiles, pendingApprovals } from "../lib/store.js";
 
 export default function Deliverables({ state, onApprove }) {
   const list = allDeliverables(state);
@@ -35,6 +36,7 @@ export default function Deliverables({ state, onApprove }) {
           ))}
         </div>
       )}
+      <Archivos files={state.order.flatMap((id) => missionFiles(state.missions[id]))} />
     </Page>
   );
 }

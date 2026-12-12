@@ -109,7 +109,7 @@ export default function App({ accountAction }) {
                 final: previous.final,
                 entregables: previous.entregables,
                 decisiones: previous.approvals,
-              }, (key, value) => key === "lienzo" ? undefined : value).slice(0, 14000),
+              }, (key, value) => key === "lienzo" || key === "base64" ? undefined : value).slice(0, 14000),
             },
           ]
         : [],

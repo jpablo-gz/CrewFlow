@@ -1,6 +1,7 @@
 // Capa mínima sobre la API de Claude: una llamada con salida estructurada (Zod).
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { runTool, toolSchema } from "./tools/index.mjs";
 
 try { process.loadEnvFile(); } catch(error) {if(error.code !== 'ENOENT') throw error;}
 
@@ -15,40 +16,58 @@ const getClient = () => (client ??= new Anthropic({apiKey:process.env.ANTHROPIC_
 
 export class RefusalError extends Error {}
 
+// 2 rondas: cada una es otra llamada al modelo y la misión tiene 300 s en Vercel.
+const MAX_TOOL_ROUNDS = 2;
+
 /**
  * Llama a Claude y devuelve el objeto validado contra `schema`.
  * - Clave del proveedor configurada exclusivamente en el servidor.
  * - `webSearch`: añade la herramienta de búsqueda web del servidor.
+ * - `tools`: herramientas propias (src/tools); se ejecutan aquí, hasta MAX_TOOL_ROUNDS rondas,
+ *   y después se pide la respuesta final sin herramientas. `onTool` informa cada uso.
  */
-export async function structuredCall({ system, user, schema, effort = "medium", webSearch = false, model = MODEL, signal }) {
-  const tools = webSearch ? [{ type: "web_search_20260318", name: "web_search", max_uses: 3 }] : undefined;
+export async function structuredCall({ system, user, schema, effort = "medium", webSearch = false, model = MODEL, signal, tools = [], onTool, context, client = getClient() }) {
+  const defs = [...(webSearch ? [{ type: "web_search_20260318", name: "web_search", max_uses: 3 }] : []), ...tools.map(toolSchema)];
+  const format = zodOutputFormat(schema);
+  const ctx = { profile: context?.profile, agentId: context?.agentId };
   const messages = [{ role: "user", content: user }];
+  let rounds = 0;
 
-  for (let turn = 0; turn < 4; turn++) {
-    const response = await getClient().messages.parse({
+  for (let turn = 0; turn < 4 + MAX_TOOL_ROUNDS; turn++) {
+    // create (no parse): un texto previo a una herramienta no es la respuesta final.
+    const response = await client.messages.create({
       model,
       max_tokens: 16000,
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       messages,
-      ...(tools ? { tools } : {}),
-      output_config: { effort, format: zodOutputFormat(schema) },
+      ...(defs.length ? { tools: defs } : {}),
+      ...(rounds >= MAX_TOOL_ROUNDS ? { tool_choice: { type: "none" } } : {}),
+      output_config: { effort, format },
     }, { signal });
 
     if (response.stop_reason === "refusal") {
       throw new RefusalError(response.stop_details?.explanation || "El modelo declinó esta tarea.");
     }
     // Las herramientas del servidor (búsqueda web) pueden pausar el turno: se reanuda.
-    if (response.stop_reason === "pause_turn") {
+    if (response.stop_reason === "pause_turn" || response.stop_reason === "tool_use") {
       messages.push({ role: "assistant", content: response.content });
+      if (response.stop_reason === "tool_use") {
+        rounds++;
+        const calls = response.content.filter((b) => b.type === "tool_use");
+        messages.push({ role: "user", content: await Promise.all(calls.map((b) => runTool(b, tools, ctx, onTool, signal))) });
+      }
       continue;
     }
     if (response.stop_reason === "max_tokens") {
       throw new Error("La respuesta excedió el límite de tokens.");
     }
-    if (!response.parsed_output) throw new Error("La respuesta no cumplió el formato esperado.");
-    return response.parsed_output;
+    const texts = response.content.filter((b) => b.type === "text").map((b) => b.text);
+    for (const text of new Set([texts.join(""), texts.at(-1)])) {
+      try { return format.parse(text ?? ""); } catch {}
+    }
+    throw new Error("La respuesta no cumplió el formato esperado.");
   }
-  throw new Error("La búsqueda web no terminó a tiempo.");
+  throw new Error("La respuesta no terminó a tiempo.");
 }
 
 export { Anthropic };

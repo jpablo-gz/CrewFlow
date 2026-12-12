@@ -7,7 +7,8 @@ import {
   RevisionSchema,
   IntegrationSchema,
 } from "./schemas.mjs";
-import { LIENZO_REGLAS, LienzoSchema, prohibido, datosLienzo, formaDe } from "./lienzo.mjs";
+import { LIENZO_REGLAS, LienzoSchema, prohibido, datosLienzo, formaDe, soloNombres } from "./lienzo.mjs";
+import { toolsFor } from "./tools/index.mjs";
 
 export const ESTADOS = {
   disponible: "Disponible",
@@ -60,7 +61,8 @@ Reglas generales:
 - El resumen describe tu contribución concreta a ESTA petición y el resultado obtenido. No describas en general tu profesión ni tu catálogo de capacidades.
 - Entrega trabajo terminado y utilizable, no consejos genéricos. Sé concreto con cifras, fechas y textos.
 - Usa solo el contexto que recibes${agent.usaWeb ? " y lo que encuentres con la búsqueda web: búscalo antes de responder" : ""}. Si falta un dato, pide el dato o entrega una alternativa cualitativa. Nunca inventes cifras para completar un cálculo o gráfico. Las fuentes deben ser consultas reales, con URL y fecha.
-- Nunca publiques, compres ni contactes a terceros: todo es una propuesta sujeta a aprobación del usuario.
+- Nunca publiques, compres ni contactes a terceros: todo es una propuesta sujeta a aprobación del usuario.${toolsFor(agent.id).length ? `
+- Usa tus herramientas cuando produzcan un entregable concreto (un archivo o una acción que el usuario aprueba); no describas lo que haría una herramienta.` : ""}
 - Respeta los resultados de otros especialistas que recibas; si ves una contradicción, señálala.
 - Empieza por el resultado concreto: cifra, decisión o acción. Sin preámbulos, sin repetir la petición, sin narrar el método, sin disculpas ni párrafos de limitaciones (cada límite: una línea corta en supuestos).
 - Breve: resumen ≤ 60 palabras; listas de ≤ 5 puntos de ≤ 15 palabras. Entrega piezas completas solo cuando se soliciten (p. ej., un texto para publicar). Escribe en español.`;
@@ -200,7 +202,15 @@ export async function runMission({
     }
   };
 
+  // Archivos y acciones que produjeron las herramientas de cada agente (con su contenido, solo para la interfaz).
+  const producidos = {};
   const trabajar = async (agent, user) => {
+    const onTool = ({ nombre, estado, resumen, archivo, accion }) => {
+      emit("herramienta", { agente_id: agent.id, nombre, estado, resumen });
+      const p = (producidos[agent.id] ??= { archivos: [], acciones: [] });
+      if (archivo) p.archivos.push({ ...archivo, id: `${agent.id}-archivo-${p.archivos.length + 1}`, agente_id: agent.id });
+      if (accion) p.acciones.push({ ...accion, estado: "pendiente", id: `${agent.id}-accion-${p.acciones.length + 1}`, agente_id: agent.id, at: Date.now() });
+    };
     const out = await call(
       {
         system: SPECIALIST_SYSTEM(agent),
@@ -209,6 +219,8 @@ export async function runMission({
         effort: "medium",
         webSearch: !!agent.usaWeb,
         model: modeloAgentes,
+        tools: toolsFor(agent.id),
+        onTool,
       },
       { agentId: agent.id, plan },
     );
@@ -292,7 +304,7 @@ export async function runMission({
       ]
         .filter(Boolean)
         .join("\n\n");
-      const out = await revisar(m, user, await trabajar(agent, user));
+      const out = { ...(await revisar(m, user, await trabajar(agent, user))), ...producidos[agent.id] };
       resultados[agent.id] = out;
       setEstado(
         agent.id,
@@ -388,7 +400,7 @@ export async function runMission({
   // Con tope de tiempo y sin romper la misión: si falla, el agente queda en texto.
   const dibujar = async (id) => {
     const { solicitar_especialista, ...resultado } = resultados[id];
-    const data = datosLienzo(resultado, contextos[id]);
+    const data = datosLienzo(resultado, contextos[id]); // archivos y acciones: solo nombres
     let user = `Forma de DATA (rutas reales, tipo y ejemplo; usa solo estas):\n${formaDe(data).join("\n")}\n\nDATA completo:\n${JSON.stringify(data)}\n\nEntrega la vista.`;
     const tope = AbortSignal.any([AbortSignal.timeout(limiteLienzo), ...(signal ? [signal] : [])]);
     try {
@@ -429,7 +441,7 @@ export async function runMission({
     return {
       especialista: byId[m.agente_id].nombre,
       mision: m.mision,
-      ...resultado,
+      ...soloNombres(resultado),
     };
   });
   const integrar = async () => solo
