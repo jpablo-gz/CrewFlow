@@ -46,7 +46,7 @@ export const IntegrationSchema = z.object({
   titulo: z.string().describe("≤ 10 palabras que dicen la conclusión, p. ej. \"Sube el café a $105 y ganas $1,200 más\". No un tema como \"Plan de precios\"."),
   cifras: z.array(z.object({
     valor: z.string().describe("Corto: \"$175\" o \"43 %\"."),
-    etiqueta: z.string().describe("≤ 4 palabras."),
+    etiqueta: z.string().describe("≤ 4 palabras, sin siglas: \"Caja en la semana 4\", no \"Caja S4\"."),
   })).describe("Máximo 3 cifras decisivas, las que el usuario verá en grande. Solo cifras que aparezcan en los resultados de los especialistas. Vacío si no hay."),
   resultado_principal: z.string().describe("≤ 50 palabras en Markdown (salvo una pieza solicitada, como un texto para publicar, que va completa). Empieza por el resultado: cifra, decisión o acción. Sin repetir el título, preámbulos, método ni párrafos de limitaciones."),
   es_pieza: z.boolean().describe("true solo si el usuario pidió un texto listo para usar (publicación, mensaje, guion) y resultado_principal es ese texto."),

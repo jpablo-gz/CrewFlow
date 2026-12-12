@@ -70,7 +70,9 @@ function runtime() {
     .map((p, i) => (p && typeof p === "object" ? p : { label: labels[i] ?? "", value: p }))
     .filter((p) => ok(p.value)).map((p) => ({ label: String(p.label ?? ""), value: +p.value }));
   const chip = (d) => ok(d) ? `<span class="cf-chip${+d < 0 ? " bad" : +d === 0 ? " flat" : ""}">${+d > 0 ? "+" : ""}${esc(pct(d))}</span>` : "";
-  const big = (value, delta) => (value == null || value === "" ? "" : `<div class="cf-big"><b>${esc(value)}</b>${chip(delta)}</div>`);
+  // El agente puede pasar un <span id="x"></span> para actualizarlo luego con su script.
+  const valor = (v) => (/^<span id="[\w-]+"><\/span>$/.test(v) ? v : esc(v));
+  const big = (value, delta) => (value == null || value === "" ? "" : `<div class="cf-big"><b>${valor(value)}</b>${chip(delta)}</div>`);
   const shown = (v, fmt) => (ok(v) ? fmt(v) : typeof v === "string" ? v : "");
   let uid = 0;
   const PALETA = ["#2f6bff", "#7aa2ff", "#b8cdff", "#1b2559", "#9aa6c2", "#dbe5ff"];

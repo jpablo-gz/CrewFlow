@@ -180,3 +180,10 @@ test("DATA trae kpis y series reales, omite lo que falta y el modelo recibe su f
   assert.match(vista.system, /exactamente una cf\.hero/);
   assert.match(LIENZO_REGLAS, /Nunca muestres "Sin dato"/);
 });
+
+test("las cifras grandes aceptan un span con id para actualizarlo y escapan cualquier otro HTML", () => {
+  const doc = lienzoDoc("", {});
+  const regla = new RegExp(doc.match(/const valor = \(v\) => \(\/(.+?)\/\.test\(v\)/)[1]);
+  assert.ok(regla.test('<span id="hv"></span>'));
+  for (const malo of ['<span id="a" onclick="x()"></span>', "<img src=x>", '<span id="a">1</span><b>']) assert.ok(!regla.test(malo));
+});

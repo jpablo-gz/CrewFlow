@@ -154,7 +154,7 @@ test("misiones viejas o incompletas no rompen la explicación", () => {
   }
 });
 
-test("la explicación nunca pasa de 75 palabras", () => {
+test("la explicación nunca pasa de 95 palabras", () => {
   const largo = "Analizar con mucho detalle todo lo que pasa en la tienda para poder decidir bien, sin prisa. ".repeat(6);
   const equipo = ["analista_financiero", "disenador_oferta", "planificador_operaciones", "planificador_campanas", "creador_contenido", "fidelizacion", "metricas_negocio"]
     .map((agente_id) => ({ agente_id, mision: largo }));
@@ -162,7 +162,7 @@ test("la explicación nunca pasa de 75 palabras", () => {
   const final = { titulo: largo, acciones: Array(6).fill({ prioridad: 1, accion: largo, cuando: "Esta misma semana" }), decisiones_para_aprobar: Array(5).fill(largo) };
   for (const m of [{ phase: "running", plan }, { phase: "done", plan, final }]) {
     const frases = explicacion(m);
-    assert.ok(total(frases) <= 75, `${total(frases)}: ${frases.join(" ")}`);
+    assert.ok(total(frases) <= 95, `${total(frases)}: ${frases.join(" ")}`);
     assert.ok(frases.every((f) => !/\b(de|la|en|para|con|lo|que|y)\.$/.test(f)), frases.join(" "));
   }
   assert.match(explicacion({ phase: "running", plan }).at(-1), /^Al final recibes: /);

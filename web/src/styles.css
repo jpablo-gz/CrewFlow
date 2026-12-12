@@ -508,6 +508,7 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 
 .missionWorkspace { max-width: none; padding: 24px 32px 48px; }
 .missionSectionTitle { font-size: 20px; font-weight: 600; margin: 0 0 16px; }
+.diagramHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .missionRequest { margin-bottom: 28px; }
 .missionPrompt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .missionDiagram { position: relative; height: 340px; border: 1px solid var(--line); border-radius: 14px; background-color: var(--bg-2); background-image: radial-gradient(#dfe4ec 1px, transparent 1px); background-size: 18px 18px; overflow: hidden; }
@@ -527,7 +528,7 @@ h3.sub { margin: 18px 0 8px; font-size: 12px; font-weight: 600; text-transform: 
 .finalHead .stageActor > b { display: none; }
 .cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0; }
 .cifras > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; padding: 14px 18px; border-radius: 16px; background: var(--primary-soft); }
-.cifras dd { margin: 0; font-size: clamp(21px, 3vw, 36px); font-weight: 700; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--primary-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cifras dd { margin: 0; font-size: clamp(15px, 4.1vw, 36px); font-weight: 700; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--primary-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cifras dt { margin-top: 4px; font-size: 13px; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .avance { --lineas: 3; margin: 12px 0 0; font-size: 16px; color: #344054; }
 .missionOutput .steps { margin-top: 18px; }

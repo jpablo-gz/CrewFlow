@@ -74,7 +74,7 @@ export function breve(texto, max) {
 
 const oracion = (t) => (/[?!]$/.test(t) ? t : `${t}.`);
 const minuscula = (t) => (/^\p{Lu}\p{Ll}/u.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
-const MAX = 75; // ~30 segundos
+const MAX = 95; // ~40 segundos
 
 // Explica una misión en voz alta: una frase por elemento, sin pasar de MAX palabras.
 export function explicacion(m) {

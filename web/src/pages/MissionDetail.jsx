@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { simulationTask } from "../../../src/demo-content.mjs";
 import AgentPopover from "../components/AgentPopover.jsx";
 import CrewStage, { CrewLoading } from "../components/CrewStage.jsx";
+import Escuchar from "../components/Escuchar.jsx";
 import Lienzo from "../components/Lienzo.jsx";
 import TeamTalk from "../components/TeamTalk.jsx";
 import { AgentIcon, contributorsOf, Empty, Page, Recorte } from "../components/ui.jsx";
@@ -95,7 +96,10 @@ export default function MissionDetail({ m, onApprove, onRetry, onLienzo }) {
         <p className="card missionPrompt">{m.need}</p>
       </section>
       <section className="missionProcess" aria-labelledby="diagram-title">
-        <h2 id="diagram-title" className="missionSectionTitle">Diagrama</h2>
+        <div className="diagramHead">
+          <h2 id="diagram-title" className="missionSectionTitle">Diagrama</h2>
+          {m.phase === "running" && <Escuchar m={m} />}
+        </div>
         <div className="missionDiagram" style={size}>
           <Suspense fallback={<CrewLoading>Cargando el diagrama…</CrewLoading>}>
             {choosing ? <ChoosingStage m={m} /> : <FlowCanvas
@@ -126,6 +130,7 @@ export default function MissionDetail({ m, onApprove, onRetry, onLienzo }) {
         {lista ? (
           <section className="missionResult" aria-labelledby="final-title">
             <FinalCard m={m} onApprove={onApprove}>
+              <Escuchar m={m} />
               <CrewStage
                 variant="row"
                 className="celebrating"
