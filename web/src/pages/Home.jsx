@@ -152,7 +152,7 @@ export default function Home({
           {puedeOir && (
             <button
               type="button"
-              className="attachButton micButton"
+              className="attachButton"
               aria-label="Hablar"
               aria-haspopup="dialog"
               title="Hablar con el Contratista"
@@ -160,7 +160,6 @@ export default function Home({
               onClick={() => { setAvisoVoz(""); setVoz(true); }}
             >
               <Mic size={20} aria-hidden="true" />
-              <span>Hablar</span>
             </button>
           )}
           <textarea
