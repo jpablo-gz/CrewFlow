@@ -27,6 +27,7 @@ import {
   businessState,
   allDeliverables,
   pendingApprovals,
+  finalView,
 } from "../web/src/lib/store.js";
 
 const task = (agente_id, depende_de = []) => ({
@@ -64,6 +65,18 @@ const final = {
   supuestos_y_faltantes: [],
   ajustes_de_coherencia: [],
 };
+
+test("el resultado enseña como máximo 3 cifras y 3 pasos; sin cifras, un avance del texto", () => {
+  const paso = (prioridad) => ({ prioridad, accion: `Paso ${prioridad}`, cuando: "Hoy", responsable: "Tú" });
+  const largo = { ...final, cifras: ["$1", "", "$2", "$3", "$4"].map((valor) => ({ valor, etiqueta: "e" })), acciones: [4, 2, 1, 3].map(paso) };
+  assert.deepEqual(finalView(largo).cifras.map((c) => c.valor), ["$1", "$2", "$3"]);
+  assert.deepEqual(finalView(largo).acciones.map((a) => a.prioridad), [1, 2, 3]);
+  assert.equal(finalView(largo).avance, "");
+  // Misión guardada antes de que existiera `cifras`.
+  const { acciones, ...vieja } = { ...final, resultado_principal: "## Resumen\n\n| a | b |\n|---|---|\n\n- **Sube** el [café](https://x.y) a $175\n- Otro punto" };
+  assert.deepEqual(finalView(vieja), { cifras: [], acciones: [], avance: "Sube el café a $175" });
+  assert.equal(finalView({ ...vieja, es_pieza: true }).avance, "");
+});
 
 test("entregables muestra solo resultados finales sin duplicados y conserva el trabajo individual", () => {
   const mission = {

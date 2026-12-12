@@ -39,7 +39,9 @@ const deliverable = {
 };
 const integrated = {
   titulo: "Propuesta controlada de prueba",
+  cifras: [{ valor: "$175", etiqueta: "Precio del combo" }],
   resultado_principal: "Integración controlada de prueba",
+  es_pieza: false,
   acciones: [],
   decisiones_para_aprobar: ["Revisar mensajes"],
   supuestos_y_faltantes: [],

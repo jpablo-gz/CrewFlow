@@ -491,12 +491,26 @@ export function allDeliverables(state) {
   });
 }
 
+// Primera línea con contenido: sin encabezados, tablas ni marcas de Markdown.
 const firstLine = (md) =>
   String(md || "")
-    .replace(/[*_#>`]/g, "")
     .split("\n")
-    .find((l) => l.trim())
-    ?.trim() || "";
+    .find((l) => l.trim() && !/^\s*(#|\||-{3,})/.test(l))
+    ?.replace(/^\s*([-*•]|\d+[.)])\s+/, "")
+    .replace(/\[(.+?)\]\(.+?\)/g, "$1")
+    .replace(/[*_>`]/g, "")
+    .trim() || "";
+
+// Lo que se ve del resultado sin abrir el detalle. Los topes valen también cuando el
+// modelo se pasa; las misiones sin `cifras` muestran un avance del texto.
+export function finalView(f) {
+  const cifras = (f.cifras || []).filter((c) => c?.valor).slice(0, 3);
+  return {
+    cifras,
+    acciones: (f.acciones || []).filter((a) => a?.accion).sort((a, b) => a.prioridad - b.prioridad).slice(0, 3),
+    avance: cifras.length || f.es_pieza ? "" : firstLine(f.resultado_principal),
+  };
+}
 
 export const timeAgo = (t) => {
   const s = Math.round((Date.now() - t) / 1000);

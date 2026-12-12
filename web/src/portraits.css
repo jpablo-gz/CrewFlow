@@ -21,5 +21,4 @@
   opacity: 0;
 }
 .introCrew { display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
-.contributorPortraits { align-items: center; gap: 4px; margin-block: 4px; }
 .agentCard .gesturePortrait { justify-self: start; }

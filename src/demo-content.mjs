@@ -6,6 +6,22 @@ const normalized = (value = "") => value.normalize("NFD").replace(/\p{Diacritic}
 
 export function simulationResult({ need = "", profile = {} }) {
   const text = normalized(need);
+  // El producto que más deja por unidad sostiene el título, las cifras y la propuesta.
+  const rows = profile.productos?.length && profile.finanzas
+    ? productEconomics(profile).filter((p) => p.contribucion_unitaria != null).sort((a, b) => b.contribucion_unitaria - a.contribucion_unitaria).slice(0, 5) : [];
+  const number = (n) => new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(n);
+  const money = (n) => `${number(n)}${profile.moneda ? ` ${profile.moneda}` : ""}`;
+  const top = rows[0];
+  const nombre = top?.producto.split(" · ")[0];
+  const delTop = top ? [
+    { valor: `$${number(Math.round(top.contribucion_unitaria))}`, etiqueta: "Te deja cada unidad" },
+    { valor: `${Math.round(top.margen_contribucion_pct)} %`, etiqueta: "Margen" },
+    { valor: `$${number(top.precio)}`, etiqueta: "Precio de hoy" },
+  ] : [];
+  let acciones = [["Elige las tres tareas que más pesan", "Hoy"], ["Asigna responsable y fecha a cada una", "Mañana"], ["Revisa lo terminado", "Viernes"]];
+  let cifras = [];
+  let decisiones = [];
+  let es_pieza = false;
   let titulo = "Plan de trabajo";
   let content = [
     "- **Prioriza:** reúne las tareas pendientes y elige las tres que más afectan al negocio.",
@@ -14,19 +30,26 @@ export function simulationResult({ need = "", profile = {} }) {
   ].join("\n");
 
   if (/precio|costo|margen|rentab|ganancia|gasolina|gasto/.test(text)) {
-    titulo = "Cálculo de rentabilidad";
-    const rows = profile.productos?.length && profile.finanzas
-      ? productEconomics(profile).filter((p) => p.contribucion_unitaria != null).slice(0, 5) : [];
-    const money = (n) => `${new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(n)}${profile.moneda ? ` ${profile.moneda}` : ""}`;
+    titulo = top ? `${nombre} es lo que más te deja` : "Faltan datos para calcular tu ganancia";
+    acciones = top
+      ? [[`Pon ${nombre} en primer lugar`, "Hoy"], [`Revisa el precio de ${rows.at(-1).producto.split(" · ")[0]}`, "Esta semana"]]
+      : [["Captura precio y costo de cada producto", "Hoy"]];
+    cifras = delTop;
+    if (top) decisiones = [`Anunciar ${nombre} como recomendado de la semana`];
     content = rows.length
       ? rows.map((p) => `- **${p.producto}:** ${money(p.contribucion_unitaria)} de contribución por unidad, antes de gastos fijos.`).join("\n")
       : "**Ganancia neta = ingresos − costos de venta − gastos de operación.**\n\nFaltan cantidades, precios, costos completos y gastos para obtener un importe con los datos del negocio.";
     if (/gasolina|envio/.test(text)) content += "\n\nEl envío y el combustible necesitan un costo por entrega; no se consultaron precios actuales.";
   } else if (/public|post|contenido|instagram|redes|anuncio|guion/.test(text)) {
     titulo = "Texto para publicar";
+    es_pieza = true;
+    acciones = [];
     content = `**${profile.nombre || "Tu negocio"}**\n\n${profile.oferta || "Conoce nuestra propuesta y encuentra una opción para ti."}\n\nEscríbenos para conocer disponibilidad y resolver tus dudas.`;
   } else if (/venta|campana|promo|cliente|conversion|oferta/.test(text)) {
-    titulo = "Plan para conseguir clientes";
+    titulo = top ? `Vende más ${nombre}: es lo que más te deja` : "Plan para conseguir clientes";
+    acciones = [[top ? `Pon ${nombre} en primer lugar` : "Elige un producto para promover", "Hoy"], ["Avisa a tus clientes de la promoción", "Mañana"], ["Compara las ventas con la semana pasada", "En 7 días"]];
+    cifras = delTop;
+    if (top) decisiones = [`Anunciar ${nombre} como recomendado de la semana`];
     content = [
       profile.clientes?.perfil ? `- **Público:** enfoca el mensaje en ${profile.clientes.perfil}.` : "- **Público:** elige un tipo de cliente y el problema concreto que puedes resolverle.",
       profile.oferta ? `- **Oferta:** presenta ${profile.oferta} con un beneficio claro y una forma de compra.` : "- **Oferta:** presenta un solo producto o servicio con un beneficio y una forma de compra clara.",
@@ -34,19 +57,24 @@ export function simulationResult({ need = "", profile = {} }) {
     ].join("\n");
   } else if (/inventario|proveedor|comprar|insumo/.test(text)) {
     titulo = "Plan de abastecimiento";
+    acciones = [["Cuenta lo que tienes", "Hoy"], ["Pide lo que no llega a la semana", "Mañana"], ["Compara dos proveedores", "Esta semana"]];
     content = "- Revisa existencias y consumo antes de comprar.\n- Prioriza los insumos que pueden detener la operación.\n- Compara costo total, plazo de entrega y pedido mínimo entre proveedores.";
   } else if (/idea|validar|lanzar|producto nuevo|servicio nuevo/.test(text)) {
     titulo = "Plan de validación";
+    acciones = [["Escribe qué problema resuelves", "Hoy"], ["Enséñala a cinco posibles clientes", "Esta semana"], ["Decide si la produces", "En 7 días"]];
     content = "- Define a quién ayudas y qué problema resuelves.\n- Presenta una versión sencilla de la oferta a posibles clientes.\n- Registra objeciones e interés de compra antes de invertir en ampliar la propuesta.";
   } else if (/pronostic|predic|demanda|metrica|indicador/.test(text)) {
     titulo = "Seguimiento del negocio";
+    acciones = [["Registra ventas, costos y unidades", "Cada semana"], ["Compara con la semana anterior", "Lunes"], ["Ajusta tus compras", "Martes"]];
     content = "- Registra ventas, costos y unidades por semana.\n- Compara periodos equivalentes para detectar cambios.\n- Ajusta compras y capacidad con esa información; sin historial no se puede estimar una demanda fiable.";
   }
   return {
     titulo,
+    cifras,
     resultado_principal: content,
-    acciones: [],
-    decisiones_para_aprobar: [],
+    es_pieza,
+    acciones: acciones.map(([accion, cuando], i) => ({ prioridad: i + 1, accion, cuando, responsable: "Tú" })),
+    decisiones_para_aprobar: decisiones,
     supuestos_y_faltantes: [],
     ajustes_de_coherencia: [],
   };

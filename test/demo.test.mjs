@@ -23,7 +23,8 @@ test("demo selecciona equipos acotados y entrega resultados del negocio actual",
   assert.ok(out.equipo.some((t) => t.depende_de.length));
   assert.equal(out.final.titulo, "Plan de trabajo");
   assert.match(out.final.resultado_principal, /Prioriza/);
-  assert.deepEqual(out.final.acciones, []);
+  assert.equal(out.final.acciones.length, 3);
+  assert.deepEqual(out.final.cifras, []);
   assert.ok(!/demo|especialista|revisar el ejemplo/i.test(JSON.stringify(out.final)));
   assert.ok(!JSON.stringify(out).includes("Café Brújula"));
   for (const result of Object.values(out.resultados)) {
@@ -117,11 +118,14 @@ test("el entregable financiero conserva cifras del perfil sin inventar un benefi
   assert.match(result.resultado_principal, /Producto.*150 MXN/);
   assert.match(result.resultado_principal, /antes de gastos fijos/);
   assert.match(result.resultado_principal, /no se consultaron precios actuales/);
+  assert.deepEqual(result.cifras.map((c) => c.valor), ["$150", "50 %", "$300"]);
+  assert.equal(result.es_pieza, false);
 });
 
 test("una solicitud de contenido recibe el texto, sin narrar el trabajo de los agentes", () => {
   const result = simulationResult({ need: "Escribe un post para redes", profile: { ...profile, oferta: "Asesoría para ordenar tus procesos" } });
   assert.match(result.resultado_principal, /Asesoría para ordenar tus procesos/);
+  assert.equal(result.es_pieza, true);
   assert.ok(!/demo|investigador|siguientes pasos|petición:/i.test(result.resultado_principal));
 });
 

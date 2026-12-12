@@ -43,7 +43,6 @@
 .row .stageActor { min-width: 62px; }
 .row .stageActor.lead .gesturePortrait { width: calc(var(--portrait-size) * 1.3); height: calc(var(--portrait-size) * 1.3); }
 .crewStage.choosing { position: absolute; inset: 0; height: 100%; }
-.crewStage.celebrating { margin-bottom: 20px; }
 .huddle { text-align: center; }
 .huddle > p { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
 

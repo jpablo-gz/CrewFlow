@@ -1,4 +1,4 @@
-import { AgentIcon } from "./ui.jsx";
+import { AgentIcon, Recorte } from "./ui.jsx";
 // Vistas de detalle reutilizables: se usan en el panel del diagrama y en las páginas de Entregables.
 import { useState } from "react";
 import DataVisuals from "./DataVisuals.jsx";
@@ -11,6 +11,7 @@ import {
   statusKey,
   STATUS_LABEL,
 } from "../lib/agents.js";
+import { finalView } from "../lib/store.js";
 
 export function Fold({ title, items, render = (x) => x, initialOpen = false }) {
   const [open, setOpen] = useState(initialOpen);
@@ -62,7 +63,7 @@ export function Approvals({ items, approvals, onApprove, prefix, title = "Requie
         const v = approvals[key];
         return (
           <div key={key} className={`approval ${v || ""}`}>
-            <span>{d}</span>
+            <span><Recorte>{d}</Recorte></span>
             {v ? (
               <span className="verdict">
                 {v === "ok" ? (
@@ -228,6 +229,38 @@ export function ContractorBody({ state, flat }) {
         <Fold flat={flat} title="Supuestos" items={p.supuestos} />
       </div>
     </>
+  );
+}
+
+// Respuesta en 5 segundos: conclusión, hasta 3 cifras, hasta 3 pasos y qué aprobar.
+// El texto largo va en "Ver detalle", salvo que la pieza pedida sea el propio texto.
+export function FinalCard({ m, onApprove, children }) {
+  const f = m.final;
+  const { cifras, acciones, avance } = finalView(f);
+  const texto = <Md>{f.resultado_principal}</Md>;
+  return (
+    <article className="card missionOutput">
+      <header className="finalHead">
+        <div><Recorte as="h2" id="final-title">{f.titulo}</Recorte></div>
+        {children}
+      </header>
+      {cifras.length > 0 && (
+        <dl className="cifras">
+          {cifras.map((c, i) => <div key={i}><dt>{c.etiqueta}</dt><dd>{c.valor}</dd></div>)}
+        </dl>
+      )}
+      {avance && <p className="avance recorte">{avance}</p>}
+      {f.es_pieza && texto}
+      {acciones.length > 0 && (
+        <ol className="steps" aria-label="Qué hacer">
+          {acciones.map((a, i) => (
+            <li key={i}><span className="n" aria-hidden="true">{i + 1}</span><span className="t"><Recorte>{a.accion}</Recorte></span><span className="w">{a.cuando}</span></li>
+          ))}
+        </ol>
+      )}
+      <Approvals items={f.decisiones_para_aprobar} approvals={m.approvals} onApprove={(k, v) => onApprove(m.id, k, v)} prefix="final-" />
+      {!f.es_pieza && f.resultado_principal && <details className="disclosure detailText"><summary>Ver detalle</summary>{texto}</details>}
+    </article>
   );
 }
 

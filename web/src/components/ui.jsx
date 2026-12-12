@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import GesturePortrait from "./GesturePortrait.jsx";
 import { Check } from "lucide-react";
 import { byId, COLORS, ICONS, SHORT } from "../lib/agents.js";
@@ -18,15 +19,6 @@ export function AgentTag({ id, small, full, name }) {
 export const contributorsOf = (mission) =>
   mission.team.filter(({ agente_id }) => byId[agente_id] && mission.entregables[agente_id] && !mission.entregables[agente_id].error);
 
-export function ContributorPortraits({ mission }) {
-  const contributors = contributorsOf(mission);
-  return contributors.length > 0 && (
-    <span className="team contributorPortraits" aria-label="Especialistas participantes">
-      {contributors.map(({ agente_id }) => <AgentIcon key={agente_id} id={agente_id} size={32} />)}
-    </span>
-  );
-}
-
 export function AgentIcon({ id, size = 40, ...props }) {
   if (id === "contratista" || byId[id]) return <GesturePortrait id={id} size={size} {...props} />;
   const Icon = ICONS[id];
@@ -40,11 +32,32 @@ export function AgentIcon({ id, size = 40, ...props }) {
   );
 }
 
+// Texto recortado a unas líneas; "Ver más" aparece solo si algo quedó oculto.
+export function Recorte({ children, lines = 2, as: Tag = "span", ...props }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [largo, setLargo] = useState(false);
+  useLayoutEffect(() => {
+    if (open) return;
+    const medir = () => setLargo(ref.current.scrollHeight > ref.current.clientHeight + 1);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, [open, children, lines]);
+  return (
+    <>
+      <Tag {...props} ref={ref} className={open ? "recorte abierto" : "recorte"} style={{ "--lineas": lines }}>{children}</Tag>
+      {largo && <button type="button" className="verMas" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Ver menos" : "Ver más"}</button>}
+    </>
+  );
+}
+
 // Uso de una herramienta: "🔧 nombre · resumen".
 export function ToolChip({ h }) {
   return (
-    <span className={`toolChip ${h.estado}`} title={h.texto}>
-      🔧 {h.nombre}{h.texto ? ` · ${h.texto.length > 140 ? h.texto.slice(0, 139) + "…" : h.texto}` : h.estado === "usando" ? " · usando…" : ""}
+    <span className={`toolChip ${h.estado}`}>
+      <Recorte lines={1}>{`🔧 ${h.nombre}${h.texto ? ` · ${h.texto}` : h.estado === "usando" ? " · usando…" : ""}`}</Recorte>
     </span>
   );
 }

@@ -1,5 +1,4 @@
-import { ArrowRight } from "lucide-react";
-import { ContributorPortraits, Empty, Page, PageHeader } from "../components/ui.jsx";
+import { Empty, Page, PageHeader } from "../components/ui.jsx";
 import { Approvals } from "../components/MissionViews.jsx";
 import { Archivos } from "../components/ToolOutputs.jsx";
 import { href } from "../lib/router.js";
@@ -30,10 +29,8 @@ export default function Deliverables({ state, onApprove }) {
         <div className="delivGrid">
           {list.map((d) => (
             <a key={d.mission.id} className="delivCard card featured" href={href(`/entregables/${d.mission.id}/resultado`)}>
-              <ContributorPortraits mission={d.mission} />
               <h3>{d.title}</h3>
               <p>{d.mission.need}</p>
-              <span className="more"><span>Abrir <ArrowRight size={14} /></span></span>
             </a>
           ))}
         </div>

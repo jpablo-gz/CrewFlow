@@ -1,7 +1,7 @@
 // "Conversación del equipo": lo que los agentes se dijeron, en orden de llegada.
 import { useEffect, useRef } from "react";
 import { ArrowRight } from "lucide-react";
-import { AgentIcon, ToolChip } from "./ui.jsx";
+import { AgentIcon, Recorte, ToolChip } from "./ui.jsx";
 import { byId } from "../lib/agents.js";
 
 const nameOf = (id) => byId[id]?.nombre || "Contratista";
@@ -37,7 +37,7 @@ export default function TeamTalk({ charla, live }) {
             </span>
             <span className="talkText">
               <small><b>{nameOf(c.de)}</b> {c.tipo === "revision" ? REVISION[c.veredicto] || "revisó el trabajo de" : c.tipo === "herramienta" ? HERRAMIENTA[c.estado] : ACCION[c.tipo]} {c.para && <b>{nameOf(c.para)}</b>}</small>
-              {c.tipo === "herramienta" ? <span><ToolChip h={c} /></span> : <span>{c.texto}</span>}
+              {c.tipo === "herramienta" ? <span><ToolChip h={c} /></span> : <Recorte>{c.texto}</Recorte>}
             </span>
           </li>
         ))}

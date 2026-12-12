@@ -1,7 +1,7 @@
 // Lo que produjeron las herramientas de los agentes: archivos para descargar y
 // acciones fuera de CrewFlow que solo se abren cuando el usuario las aprueba.
 import { CalendarDays, Download, ExternalLink, File, FileImage, FileSpreadsheet, FileText, X } from "lucide-react";
-import { AgentIcon, StatusPill } from "./ui.jsx";
+import { AgentIcon, Recorte, StatusPill } from "./ui.jsx";
 import { SHORT } from "../lib/agents.js";
 import { missionActions, timeAgo } from "../lib/store.js";
 
@@ -14,7 +14,7 @@ const iconOf = (tipo = "") =>
         : /pdf|text|word/.test(tipo) ? FileText : File;
 const safeUrl = (url) => /^https:\/\//i.test(url || "");
 
-function Vista({ f }) {
+function vistaDe(f) {
   const v = f.vista;
   if (v?.tipo === "tabla")
     return (
@@ -47,15 +47,15 @@ export function Archivos({ files, title = "Archivos" }) {
       <div className="fileGrid">
         {files.map((f) => {
           const Icon = iconOf(f.tipo);
+          const vista = vistaDe(f);
           return (
             <article key={f.id} className="card fileCard">
               <header>
                 <span className="fileIcon"><Icon size={20} /></span>
-                <span className="fileName"><b>{f.nombre}</b><small>{kb(f)} · {SHORT[f.agente_id] || "Equipo"}</small></span>
-                <AgentIcon id={f.agente_id} size={30} alt={SHORT[f.agente_id]} />
+                <span className="fileName"><b>{f.nombre}</b><small>{kb(f)}</small></span>
               </header>
-              <Vista f={f} />
-              <a className="btn ghost sm" href={dataUrl(f)} download={f.nombre}><Download size={14} /> Descargar</a>
+              {vista && <details><summary aria-label={`Vista previa de ${f.nombre}`}>Vista previa</summary>{vista}</details>}
+              <a className="btn ghost sm" href={dataUrl(f)} download={f.nombre} aria-label={`Descargar ${f.nombre}`}><Download size={14} /> Descargar</a>
             </article>
           );
         })}
@@ -88,7 +88,7 @@ export function FueraDeCrewFlow({ m, onApprove }) {
               <div className="actionText">
                 <small><b>{a.servicio}</b> · {SHORT[a.agente_id]} · {timeAgo(a.at || m.createdAt)}</small>
                 <strong>{a.titulo}</strong>
-                {a.detalle && <p>{a.detalle}</p>}
+                {a.detalle && <p><Recorte>{a.detalle}</Recorte></p>}
               </div>
               <StatusPill k={k}>{label}</StatusPill>
               {a.estado === "pendiente" && (
