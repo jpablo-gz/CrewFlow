@@ -10,7 +10,7 @@ test("acceso, aislamiento por cuenta, concurrencia y recuperaciÃ³n con revocaciÃ
   await once(reservation,"listening");
   const port=reservation.address().port;
   await new Promise(done=>reservation.close(done));
-  const proc=spawn(process.execPath,["server.mjs"],{env:{...process.env,PORT:String(port),CREWFLOW_AUTH_DB:":memory:",CREWFLOW_DB:":memory:",CREWFLOW_DEMO:"1"},stdio:["ignore","pipe","pipe"]});
+  const proc=spawn(process.execPath,["server.mjs"],{env:{...process.env,PORT:String(port),CREWFLOW_AUTH_DB:":memory:",CREWFLOW_DB:":memory:",CREWFLOW_DEMO:"1",CREWFLOW_ANTERIOR:"1"},stdio:["ignore","pipe","pipe"]});
   t.after(()=>proc.kill());
   await once(proc.stdout,"data");
   const base="http://127.0.0.1:"+port;

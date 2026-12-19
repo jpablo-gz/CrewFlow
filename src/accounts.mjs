@@ -1,42 +1,12 @@
-import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import { neon } from "@neondatabase/serverless";
+import { db, pg, q } from "./db.mjs";
+import { correoListo, enviarCorreo } from "./correo.mjs";
 
 const derive = promisify(scrypt);
 const digest = value => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
 const week = 7 * 24 * 3600;
-const SCHEMA = [
-  "CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,hash TEXT NOT NULL,recovery TEXT NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account TEXT NOT NULL REFERENCES accounts(id),expires BIGINT NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS workspace(account TEXT NOT NULL REFERENCES accounts(id),key TEXT NOT NULL,value TEXT NOT NULL,version INTEGER NOT NULL,PRIMARY KEY(account,key))",
-];
-// Con DATABASE_URL (Neon en Vercel) usa Postgres; sin ella, el archivo SQLite local.
-const pg = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL, { fullResults: true }) : null;
-let db, ready;
-function database() {
-  if (db) return db;
-  const path = process.env.CREWFLOW_AUTH_DB || fileURLToPath(new URL("../data/accounts.sqlite", import.meta.url));
-  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-  db = new DatabaseSync(path);
-  db.exec(`PRAGMA foreign_keys=ON;${SCHEMA.join(";")};`);
-  return db;
-}
-// Mismo SQL con ? en ambas bases. En SQLite responde al instante (sirve dentro de BEGIN…COMMIT); en Postgres es una promesa.
-function q(text,...params) {
-  if(!pg) {
-    const st=database().prepare(text);
-    return /^SELECT/.test(text) ? {rows:st.all(...params)} : {changes:st.run(...params).changes};
-  }
-  ready??=pg.transaction(SCHEMA.map(s=>pg.query(s))).catch(err=>{ready=null; throw err;});
-  let n=0;
-  return ready.then(()=>pg.query(text.replace(/\?/g,()=>"$"+ ++n),params)).then(r=>({rows:r.rows,changes:r.rowCount}));
-}
-
 function respond(res,status,value) {
   res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
   res.end(JSON.stringify(value));
@@ -68,6 +38,17 @@ export function limiter(max,ms) {
     return ++entry.count<=max;
   };
 }
+// El enlace usa CREWFLOW_URL, nunca el Host de la petición: así nadie puede desviar el correo a otro sitio.
+async function sendReset(email) {
+  const row=(await q("SELECT id,email,name FROM accounts WHERE email=?",email)).rows[0];
+  if(!row) return;
+  const token=secret();
+  await q("DELETE FROM restablecer WHERE account=? OR expira<=?",row.id,Date.now());
+  await q("INSERT INTO restablecer VALUES(?,?,?)",digest(token),row.id,Date.now()+30*60000);
+  const url=new URL("/?vista=acceso#/restablecer/"+token,process.env.CREWFLOW_URL).href;
+  await enviarCorreo({para:row.email,asunto:"Cambia tu contraseña de CrewFlow",
+    texto:`Hola, ${row.name}:\n\nAbre este enlace para elegir una contraseña nueva. Sirve una sola vez y vence en 30 minutos.\n\n${url}\n\nSi no lo pediste, ignora este correo: tu contraseña no cambia.`});
+}
 const allowed=limiter(40,600000);
 // En Vercel todas las peticiones llegan por su proxy, que pone la IP real del cliente.
 export const clientIp=req=>process.env.VERCEL ? String(req.headers["x-forwarded-for"]).split(",")[0] : req.socket.remoteAddress;
@@ -95,14 +76,22 @@ export async function accountRoute(req,res,path,readBody,user) {
     cookie(res,"",0);
     return respond(res,200,{ok:true});
   }
-  if(!["register","login","recover","password"].includes(action)) return fail(404,"No encontrado.");
+  if(!["register","login","recover","password","forgot","reset"].includes(action)) return fail(404,"No encontrado.");
   if(!allowed(clientIp(req))) return fail(429,"Demasiados intentos. Vuelve a probar en diez minutos.");
   let body;
   try {body=JSON.parse(await readBody(req,8192));} catch {}
+  if(action==="forgot") {
+    if(!correoListo()) return fail(503,"La recuperación por correo todavía no está activa. Usa tu código de recuperación.");
+    // Misma respuesta y misma espera exista o no la cuenta.
+    await Promise.all([sendReset(String(body?.email||"").trim().toLowerCase()).catch(err=>console.error(err)),new Promise(done=>setTimeout(done,1500))]);
+    return respond(res,200,{ok:true});
+  }
   if(!body || typeof body.password!=="string" || body.password.length>256) return fail(400,"Revisa la contraseña.");
   const email=String(body.email||"").trim().toLowerCase();
   const password=body.password;
-  const row=(await q("SELECT * FROM accounts WHERE email=?",action==="password" ? user?.email||"" : email)).rows[0];
+  const row=(await (action==="reset"
+    ? q("SELECT a.* FROM restablecer r JOIN accounts a ON r.account=a.id WHERE r.token=? AND r.expira>?",digest(String(body.token||"")),Date.now())
+    : q("SELECT * FROM accounts WHERE email=?",action==="password" ? user?.email||"" : email))).rows[0];
   const invalid=()=>fail(401,"Los datos de acceso no son válidos.");
   if(action==="login" || action==="password") {
     const candidate=await derive(password,row?.salt||"crewflow-nonexistent",64);
@@ -117,6 +106,7 @@ export async function accountRoute(req,res,path,readBody,user) {
   if(typeof next!=="string" || next.length<12 || next.length>256) return fail(400,"Usa una contraseña de 12 a 256 caracteres.");
   const name=String(body.name||"").trim();
   if(action==="register" && (!name || name.length>80 || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return fail(400,"Revisa tu nombre y correo.");
+  if(action==="reset" && !row) return fail(401,"El enlace venció o ya se usó. Pide uno nuevo.");
   if(action==="recover" && (!row || typeof body.code!=="string" || digest(body.code.trim())!==row.recovery)) return invalid();
   const salt=secret(),hash=(await derive(next,salt,64)).toString("hex"),code=secret();
   let account=row;
@@ -127,6 +117,7 @@ export async function accountRoute(req,res,path,readBody,user) {
     const {changes}=await (action==="register"
       ? q("WITH a AS (INSERT INTO accounts VALUES(?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING RETURNING id) INSERT INTO sessions SELECT ?,id,?::bigint FROM a",account.id,email,name,salt,hash,digest(code),digest(token),expires)
       : q("WITH a AS (UPDATE accounts SET salt=?,hash=?,recovery=? WHERE id=? AND hash=? AND recovery=? RETURNING id), d AS (DELETE FROM sessions WHERE account IN (SELECT id FROM a)) INSERT INTO sessions SELECT ?,id,?::bigint FROM a",salt,hash,digest(code),row.id,row.hash,row.recovery,digest(token),expires));
+    if(changes && action!=="register") await q("DELETE FROM restablecer WHERE account=?",row.id);
     if(!changes) return action==="register" ? fail(409,"No se pudo registrar ese correo.") : invalid();
     await session(req,res,null,token);
     return respond(res,200,{user:publicUser(account),code});
@@ -141,6 +132,7 @@ export async function accountRoute(req,res,path,readBody,user) {
       const updated=db.prepare("UPDATE accounts SET salt=?,hash=?,recovery=? WHERE id=? AND hash=? AND recovery=?").run(salt,hash,digest(code),row.id,row.hash,row.recovery);
       if(!updated.changes) {db.exec("ROLLBACK");return invalid();}
       db.prepare("DELETE FROM sessions WHERE account=?").run(row.id);
+      db.prepare("DELETE FROM restablecer WHERE account=?").run(row.id);
     }
     session(req,res,account);
     db.exec("COMMIT");

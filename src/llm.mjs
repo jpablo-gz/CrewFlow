@@ -2,6 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { runTool, toolSchema } from "./tools/index.mjs";
+import { medidor } from "./uso.mjs";
 
 try { process.loadEnvFile(); } catch(error) {if(error.code !== 'ENOENT') throw error;}
 
@@ -26,26 +27,33 @@ const MAX_TOOL_ROUNDS = 2;
  * - `tools`: herramientas propias (src/tools); se ejecutan aquí, hasta MAX_TOOL_ROUNDS rondas,
  *   y después se pide la respuesta final sin herramientas. `onTool` informa cada uso.
  */
-export async function structuredCall({ system, user, schema, effort = "medium", webSearch = false, model = MODEL, signal, tools = [], onTool, context, client = getClient() }) {
+export async function structuredCall({ system, user, schema, effort = "medium", webSearch = false, model = MODEL, signal, tools = [], onTool, context, maxTokens = 16000, client = getClient() }) {
   const defs = [...(webSearch ? [{ type: "web_search_20260318", name: "web_search", max_uses: 2 }] : []), ...tools.map(toolSchema)];
   const format = zodOutputFormat(schema);
   const ctx = { profile: context?.profile, agentId: context?.agentId };
   const messages = [{ role: "user", content: user }];
   let rounds = 0;
+  const uso = medidor();
 
   for (let turn = 0; turn < 4 + MAX_TOOL_ROUNDS; turn++) {
     // create (no parse): un texto previo a una herramienta no es la respuesta final.
+    await uso?.revisar();
     const response = await client.messages.create({
       model,
-      max_tokens: 16000,
+      max_tokens: maxTokens,
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       messages,
       ...(defs.length ? { tools: defs } : {}),
       ...(rounds >= MAX_TOOL_ROUNDS ? { tool_choice: { type: "none" } } : {}),
       output_config: { effort, format },
-    }, { signal });
+    }, { signal }).catch(async (err) => {
+      // Cancelar no evita el cobro del proveedor: se anota un estimado para que el tope siga valiendo.
+      if (signal?.aborted) await uso?.registrar(model, { entrada: Math.ceil(JSON.stringify([system, messages, defs]).length / 3), salida: 1000 });
+      throw err;
+    });
     // Solo conteos, para conocer el costo real por misión.
     const u = response.usage;
+    if (u) await uso?.registrar(model, { entrada: u.input_tokens, cache_w: u.cache_creation_input_tokens ?? 0, cache_r: u.cache_read_input_tokens ?? 0, salida: u.output_tokens, web: u.server_tool_use?.web_search_requests ?? 0 });
     if (u) console.log(`[uso] ${model} ${context?.agentId ?? "contratista"} entrada=${u.input_tokens} cache_w=${u.cache_creation_input_tokens ?? 0} cache_r=${u.cache_read_input_tokens ?? 0} salida=${u.output_tokens} web=${u.server_tool_use?.web_search_requests ?? 0}`);
 
     if (response.stop_reason === "refusal") {

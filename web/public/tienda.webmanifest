@@ -1,0 +1,16 @@
+{
+  "name": "CrewFlow",
+  "short_name": "CrewFlow",
+  "description": "Caja e inventario de tu negocio",
+  "lang": "es-MX",
+  "start_url": "./tienda.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafd",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "./icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

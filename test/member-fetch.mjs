@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+// Estas pruebas cubren la API de la versión 2.0, apagada por defecto.
+process.env.CREWFLOW_ANTERIOR = "1";
 const cookies = new Map();
 // Each test server gets an ordinary account, using the same API as the browser.
 export async function memberFetch(url, options = {}) {
-  const {origin,pathname} = new URL(url);
-  if (pathname === "/api/catalog") return fetch(url,options);
+  const {origin} = new URL(url);
   if (!cookies.has(origin)) {
     const registration=await fetch(origin+"/api/account/register",{
       method:"POST",headers:{"content-type":"application/json"},

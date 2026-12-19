@@ -10,6 +10,9 @@
 .cfPoster { position:relative; isolation:isolate; overflow:hidden; min-height:600px; height:100svh; color:white; background:radial-gradient(ellipse at 54% 85%,#5685f8,transparent 58%),linear-gradient(155deg,#264fc8,#345fe5 65%,#4174ed); }
 .cfPoster::before { content:""; position:absolute; inset:77% 0 0; background:linear-gradient(transparent,#81aeff70); }
 .cfHeroBrand { position:absolute; z-index:2; top:4%; left:var(--pad); }
+.cfAcceso { display:flex; gap:8px; margin-top:16px; }
+.cfAcceso a { padding:10px 16px; border:1.5px solid #ffffffb0; border-radius:6px; font-size:14px; font-weight:700; }
+.cfAcceso a:last-child { background:white; color:#10245a; border-color:white; }
 .cfHeadline { position:absolute; top:5%; right:var(--pad); text-align:right; z-index:1; }
 .cfHeadline h1 { font:italic 560 clamp(58px,min(7.2vw,11vh),140px)/.86 Arial,sans-serif; letter-spacing:-.071em; }
 .cfHeadline sup { vertical-align:middle; font:normal .36em/1 Arial; margin-right:.22em; }
@@ -100,9 +103,9 @@
 .cfFooter a { gap:6px; }.cfFooter>a:last-child { font-size:13px; }
 @media(max-width:700px) {
   .cfPoster { min-height:590px; }
-  .cfHeroBrand { top:19px; }.cfBrand { font-size:20px; }
+  .cfHeroBrand { top:19px; right:var(--pad); display:flex; justify-content:space-between; align-items:center; }.cfAcceso { margin:0; gap:6px; }.cfAcceso a { padding:9px 12px; font-size:13px; }.cfBrand { font-size:20px; }
   .cfHeadline { top:13%; }.cfHeadline h1 { font-size:clamp(53px,12.8vw,86px); }
-  .cfHeadline p { font-size:10px; margin-top:13px; }
+  .cfHeadline p { font-size:10px; margin:13px 0 0 auto; max-width:30ch; }
   .cfWindow { top:37%; width:36%; height:25px; gap:5px; }
   .cfWord { bottom:26%; font-size:32vw; }
   .cfStar { width:min(67vw,43vh); bottom:25%; }
