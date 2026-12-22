@@ -8,7 +8,7 @@
 
 Cobra, aunque se vaya el internet. Cuatro especialistas revisan tus ventas y tu inventario<br>y te dicen qué comprar, qué precio ajustar y qué publicar.
 
-**[Sitio → crewflow-ai.vercel.app](https://crewflow-ai.vercel.app)**
+**[Sitio → crewflow.bichomx.com](https://crewflow.bichomx.com)**
 
 ![React 19](https://img.shields.io/badge/React-19-2f5be3) ![Node 24](https://img.shields.io/badge/Node-24-1f8a4c) ![Claude API](https://img.shields.io/badge/Claude-API-d97757) ![Neon](https://img.shields.io/badge/Postgres-Neon-0f1b3d) ![Vercel](https://img.shields.io/badge/Deploy-Vercel-000)
 
