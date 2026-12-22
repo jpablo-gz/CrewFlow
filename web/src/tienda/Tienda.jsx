@@ -20,7 +20,6 @@ const ETAPAS = [
   [2, "Importación", "Excel, CSV o el archivo de otro punto de venta, con revisión y opción de deshacer."],
   [3, "Caja completa", "Corte con entradas y salidas, y venta sin internet que se envía sola."],
   [4, "IA útil", "Propuestas de compra, precio y rebaja, y preguntas con tus palabras.", "Falta la clave de IA"],
-  [5, "Planes y cobro", "Prueba gratis, dos planes y captura por foto o dictado.", "Falta Mercado Pago"],
   [6, "WhatsApp", "Catálogo para recibir pedidos, tickets y compras. Contestar solo a clientes depende de Meta.", "Falta Meta"],
 ];
 

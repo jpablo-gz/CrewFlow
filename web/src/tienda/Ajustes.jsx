@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { METODOS_TODOS } from "../../../src/importar.mjs";
 import { PLANES } from "../../../src/planes.mjs";
+import BotonMensaje from "../components/BotonMensaje.jsx";
 import { ConfirmButton } from "../components/sales/common.jsx";
 import { descargar, filasProductos, filasVentas } from "./datos.js";
 import { diaLargo, dinero, Pagina, plural } from "./comun.jsx";
@@ -29,7 +30,7 @@ export default function Ajustes({ estado, fuente, hacer, avisar, demo }) {
             <p className="svNota tdArriba">Un cajero cobra, hace su corte y ve sus ventas del día. No ve costos ni ganancias, y no cambia precios, aplica descuentos ni hace devoluciones.</p>
           </section>
           <Catalogo estado={estado} fuente={fuente} hacer={hacer} copiar={copiar} demo={demo} />
-          <Plan estado={estado} fuente={fuente} hacer={hacer} intentar={intentar} />
+          <Plan estado={estado} fuente={fuente} hacer={hacer} intentar={intentar} demo={demo} />
           <div className="infoGrid">
             <section className="card">
               <div className="secHead"><h2>Uso de IA este mes</h2><b>{pct}%</b></div>
@@ -64,7 +65,7 @@ function Catalogo({ estado, fuente, hacer, copiar, demo }) {
   );
 }
 
-function Plan({ estado, fuente, hacer, intentar }) {
+function Plan({ estado, fuente, hacer, intentar, demo }) {
   const { acceso } = estado;
   const [elige, setElige] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -80,11 +81,12 @@ function Plan({ estado, fuente, hacer, intentar }) {
     setOcupado(false);
   };
   const activo = acceso.estado === "pagado";
-  const etiqueta = { prueba: "Prueba gratis", gracia: "Prueba terminada", vencido: "Prueba terminada", cortesia: "Cortesía", pagado: PLANES[acceso.plan]?.nombre, cancelado: "Cancelado" }[acceso.estado];
+  // Sin cobro en línea el plan se acuerda por mensaje: aquí no se sabe si ya pagó.
+  const etiqueta = !acceso.cobro ? "Activo" : { prueba: "Prueba gratis", gracia: "Prueba terminada", vencido: "Prueba terminada", cortesia: "Cortesía", pagado: PLANES[acceso.plan]?.nombre, cancelado: "Cancelado" }[acceso.estado];
   return (
     <section className="card">
-      <div className="secHead"><h2>Tu plan</h2><span className={`status ${activo ? "done" : "active"}`}>{etiqueta}</span></div>
-      <p className="tdSinMargen">{{ prueba: `Durante la prueba no se cobra nada.${acceso.cobro ? ` Termina el ${diaLargo(acceso.hasta)}.` : ""}`, gracia: `Puedes seguir cobrando hasta el ${diaLargo(acceso.limite)}.`, vencido: "Tus datos siguen aquí. Elige un plan para volver a cobrar.", cortesia: "Tienes acceso completo sin costo.", pagado: `Próximo cobro: ${diaLargo(acceso.hasta)}.`, cancelado: `Sigue activo hasta el ${diaLargo(acceso.hasta)}. No habrá más cobros.` }[acceso.estado]}</p>
+      <div className="secHead"><h2>Tu plan</h2><span className={`status ${activo || !acceso.cobro ? "done" : "active"}`}>{etiqueta}</span></div>
+      <p className="tdSinMargen">{!acceso.cobro ? "Tu plan se ve directo con nosotros, por mensaje." : { prueba: `Durante la prueba no se cobra nada. Termina el ${diaLargo(acceso.hasta)}.`, gracia: `Puedes seguir cobrando hasta el ${diaLargo(acceso.limite)}.`, vencido: "Tus datos siguen aquí. Elige un plan para volver a cobrar.", cortesia: "Tienes acceso completo sin costo.", pagado: `Próximo cobro: ${diaLargo(acceso.hasta)}.`, cancelado: `Sigue activo hasta el ${diaLargo(acceso.hasta)}. No habrá más cobros.` }[acceso.estado]}</p>
       {acceso.estado !== "cortesia" && (
         <div className="tdPlanes">{Object.entries(PLANES).map(([id, p]) => {
           const suyo = activo && acceso.plan === id;
@@ -102,8 +104,8 @@ function Plan({ estado, fuente, hacer, intentar }) {
           <button className="btn primary" disabled={ocupado}>{ocupado ? "Abriendo…" : "Ir a pagar"}</button>
         </form>
       )}
-      {!acceso.cobro && <p className="svNota tdArriba">El cobro todavía no está activo.</p>}
-      {activo && <div className="tdArriba"><ConfirmButton question="¿Cancelar tu plan?" onConfirm={() => hacer(() => fuente.cancelarPlan(), "Plan cancelado. No habrá más cobros.")}>Cancelar plan</ConfirmButton></div>}
+      {!acceso.cobro && <div className="tdArriba"><BotonMensaje className="btn primary" mensaje={demo ? undefined : "Hola, tengo una duda sobre mi plan de CrewFlow."} /></div>}
+      {acceso.cobro && activo && <div className="tdArriba"><ConfirmButton question="¿Cancelar tu plan?" onConfirm={() => hacer(() => fuente.cancelarPlan(), "Plan cancelado. No habrá más cobros.")}>Cancelar plan</ConfirmButton></div>}
     </section>
   );
 }

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, MousePointer2, ShoppingBag, Store, UserRound, Play, Monitor, Check, RotateCcw } from "lucide-react";
+import BotonMensaje from "./components/BotonMensaje.jsx";
+import { ES_INSTAGRAM, GIROS, INSTAGRAM, mensajeCaja, mensajePlan, PERFIL, PROBLEMAS } from "./contacto.js";
+import { PLANES } from "../../src/planes.mjs";
 import "./landing.css";
 
 const mascot = "/crewflow-mascot.webp";
@@ -64,8 +67,8 @@ function Agent({id, className}) {
 }
 function Hero() {
   return <section className="cfPoster" id="inicio" aria-labelledby="cfTitle">
-    <div className="cfHeroBrand"><Brand/><nav className="cfAcceso" aria-label="Tu cuenta"><a href="./?vista=acceso">Entrar</a><a href="./?vista=acceso&crear">Crear cuenta</a></nav></div>
-    <div className="cfHeadline"><h1 id="cfTitle"><sup aria-hidden="true">✦</sup>TU EQUIPO<br/> DE IA.</h1><p>Caja, inventario y cuatro especialistas para tu tienda</p></div>
+    <div className="cfHeroBrand"><Brand/><nav className="cfAcceso" aria-label="Tu cuenta"><a href="./?vista=acceso">Entrar</a></nav></div>
+    <div className="cfHeadline"><h1 id="cfTitle"><sup aria-hidden="true">✦</sup>TU EQUIPO<br/> DE IA.</h1><p>Caja, inventario y cuatro especialistas para tu negocio</p><a className="cfBoton" href="#dinamica">Mándanos mensaje</a></div>
     <div className="cfSky" aria-hidden="true">
       <div className="cfWindow"><i/><i/><i/></div>
       <div className="cfWord">CrewFlow</div><div className="cfFloorShadow"/>
@@ -74,7 +77,7 @@ function Hero() {
       <Agent id="planificador_campanas" className="cfHorn"/><Agent id="analista_financiero" className="cfCalc"/>
     </div>
     <div className="cfHeroFoot">
-      <div><p>Prueba una tienda de ejemplo, sin registro</p><div className="cfButtons">{stores.map(({type,href,icon:Icon})=><a href={href} key={type}><Icon size={17}/>{type}<ArrowUpRight size={16}/></a>)}</div></div>
+      <div><p>Prueba un negocio de ejemplo, sin registro</p><div className="cfButtons">{stores.map(({type,href,icon:Icon})=><a href={href} key={type}><Icon size={17}/>{type}<ArrowUpRight size={16}/></a>)}</div></div>
     </div>
   </section>;
 }
@@ -89,8 +92,54 @@ function Mission() {
     </div>
   </section>;
 }
+// lucide ya no incluye logotipos de marcas.
+function LogoInstagram() {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>;
+}
+function Dinamica() {
+  const [problema, setProblema] = useState(null);
+  const [giro, setGiro] = useState(null);
+  const mensaje = problema && giro && mensajeCaja(giro, problema);
+  return <section className="cfSueno" id="dinamica" aria-labelledby="cfSuenoTitulo">
+    <p className="cfEtiqueta">Tres toques y listo</p><h2 id="cfSuenoTitulo">¿Qué te quita el sueño?</h2>
+    <fieldset className="cfProblemas"><legend>1. Elige tu problema</legend><div>{PROBLEMAS.map(p=>
+      <label key={p.nombre}><input type="radio" name="problema" checked={problema === p} onChange={()=>setProblema(p)}/><img src={portrait(p.retrato)} alt=""/><b>{p.texto}</b></label>)}</div>
+    </fieldset>
+    <div className="cfPlatica">
+      <div>
+        <div className="cfResponde" aria-live="polite">{problema
+          ? <><img key={problema.nombre} src={portrait(problema.retrato)} alt=""/><p><b>{problema.nombre}</b>{problema.respuesta}</p></>
+          : <p>Elige uno y te contesta quien lo resuelve.</p>}</div>
+        <fieldset className="cfGiros"><legend>2. ¿Qué vendes?</legend><div>{Object.keys(GIROS).map(g=>
+          <label key={g}><input type="radio" name="giro" checked={giro === g} onChange={()=>setGiro(g)}/>{g}</label>)}</div>
+        </fieldset>
+      </div>
+      <div className="cfEnviar"><h3>3. Manda tu mensaje</h3>
+        <p className={mensaje ? "cfMio" : "cfMio vacio"} aria-live="polite">{mensaje || "Aquí aparece tu mensaje, ya escrito."}</p>
+        {mensaje && <>
+          {ES_INSTAGRAM && <small>Copiamos tu mensaje: solo pégalo en el chat.</small>}
+          <BotonMensaje className={ES_INSTAGRAM ? "cfBoton insta" : "cfBoton"} mensaje={mensaje}>{ES_INSTAGRAM && <LogoInstagram/>}Mandar mensaje</BotonMensaje>
+          <a className="cfPerfil" href={PERFIL} target="_blank" rel="noreferrer">@{INSTAGRAM}</a>
+        </>}
+      </div>
+    </div>
+  </section>;
+}
+function Precios() {
+  return <section className="cfPrecios" id="precios" aria-labelledby="cfPreciosTitulo">
+    <p className="cfEtiqueta">Precios</p><h2 id="cfPreciosTitulo">Elige tu plan.</h2>
+    <div className="cfPlanes">{Object.values(PLANES).map(p=><article key={p.nombre}>
+      <h3>{p.nombre}</h3><p className="cfPrecio"><strong>${p.precio}</strong> al mes, IVA incluido</p><p>{p.incluye}</p>
+      <div><BotonMensaje className="cfBoton" mensaje={mensajePlan(p)}/></div>
+    </article>)}</div>
+    <h3 className="cfAsi">Así empiezas</h3>
+    <ol className="cfPasos"><li>Mándanos mensaje con la palabra <b>CAJA</b>.</li><li>Nos pasas tu lista de productos.</li><li>Te dejamos tu negocio configurado.</li></ol>
+  </section>;
+}
 export default function Landing() {
   return <main className="cfLanding"><Hero/><Mission/>
     <section className="cfDemos" id="demos"><p>Tiendas de ejemplo</p><h2>Entra a la tienda.</h2><div className="cfStores">{stores.map(({type,name,href,desc,image})=><a key={name} href={href}><span>{type}</span><img loading="lazy" src={portrait(image)} alt=""/><h3>{name}</h3><p>{desc}</p><strong>Abrir demo <ArrowRight/></strong></a>)}</div></section>
+    <Dinamica/><Precios/>
+    <section className="cfCierre"><h2>¿Lo vemos con tu negocio?</h2><BotonMensaje className="cfBoton"/></section>
     <footer className="cfFooter"><Brand/><a href="./?vista=acceso">Entrar a mi tienda</a></footer></main>;
 }

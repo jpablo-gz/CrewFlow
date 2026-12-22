@@ -1,5 +1,7 @@
 // Acceso: entrar, crear cuenta, recuperar y cambiar contraseña. Al terminar se abre la tienda.
+// El registro no está enlazado: ./?vista=acceso&crear se manda por mensaje a quien contrata.
 import { useEffect, useState } from "react";
+import BotonMensaje from "./components/BotonMensaje.jsx";
 import "./account.css";
 
 const TITULOS = { login: "Entra a tu tienda", register: "Crea tu cuenta", recover: "Recupera tu cuenta", password: "Cambia tu contraseña", forgot: "Recupera tu cuenta", reset: "Elige una contraseña nueva" };
@@ -75,7 +77,7 @@ export default function Account() {
             {vista === "password" && <label>Nueva contraseña<input name="newPassword" type="password" minLength="12" maxLength="256" autoComplete="new-password" required /></label>}
             {(nueva || vista === "password") && <small>Usa al menos 12 caracteres.{vista === "password" && " Al cambiarla se cierran tus otras sesiones."}</small>}
             <button className="btn primary" disabled={ocupado}>{ocupado ? "Un momento…" : BOTONES[vista]}</button>
-            {vista === "login" ? <><button type="button" onClick={() => ir("register")}>Crear cuenta</button><button type="button" onClick={() => ir("forgot")}>Olvidé mi contraseña</button></> : vista === "password" ? <a className="btn" href="./tienda.html#negocio">Volver a mi tienda</a> : <>{vista === "forgot" && <button type="button" onClick={() => ir("recover")}>Usar mi código de recuperación</button>}<button type="button" onClick={() => ir("login")}>Volver</button></>}
+            {vista === "login" ? <><button type="button" onClick={() => ir("forgot")}>Olvidé mi contraseña</button><p className="authMensaje">¿Aún no tienes cuenta? <BotonMensaje className="inlineLink" /></p></> : vista === "password" ? <a className="btn" href="./tienda.html#negocio">Volver a mi tienda</a> : <>{vista === "forgot" && <button type="button" onClick={() => ir("recover")}>Usar mi código de recuperación</button>}<button type="button" onClick={() => ir("login")}>Volver</button></>}
           </form>
         )}
         {vista === "login" && <nav className="storeDemoLinks" aria-label="Tiendas de ejemplo"><small>Prueba con datos de ejemplo</small><a href="./tienda.html?demo=ropa">Tienda de ropa</a><a href="./tienda.html?demo=comida">Negocio de comida</a></nav>}
