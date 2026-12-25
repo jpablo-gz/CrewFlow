@@ -1,7 +1,8 @@
 // Planes y acceso. Precios en pesos al mes, IVA incluido.
+// `puntos` es lo mismo que `incluye`, en lista para la portada: si cambias uno, cambia el otro.
 export const PLANES = {
-  basico: { nombre: "Básico", precio: 299, incluye: "Caja sin internet, corte, inventario, importación, propuestas y preguntas al equipo." },
-  plus: { nombre: "Con más IA", precio: 599, incluye: "Cinco veces más preguntas, y lectura de fotos y notas dictadas." },
+  basico: { nombre: "Básico", precio: 299, incluye: "Caja sin internet, corte, inventario, importación, propuestas y preguntas al equipo.", puntos: ["Caja sin internet", "Corte de caja", "Inventario", "Importación", "Propuestas del equipo", "Preguntas al equipo"] },
+  plus: { nombre: "Con más IA", precio: 599, incluye: "Cinco veces más preguntas, y lectura de fotos y notas dictadas.", puntos: ["Todo lo del plan Básico", "Cinco veces más preguntas", "Lectura de fotos", "Notas dictadas"] },
 };
 const DIA = 86400000;
 export const GRACIA = 3 * DIA;
