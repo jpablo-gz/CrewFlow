@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Check, Coins, FileSpreadsheet, MessageCircle, MousePointer2, RotateCcw, ShoppingBag, Store, WifiOff } from "lucide-react";
+import BotonMensaje from "./components/BotonMensaje.jsx";
+import { ES_INSTAGRAM, GIROS, INSTAGRAM, mensajeCaja, mensajePlan, PERFIL, PROBLEMAS } from "./contacto.js";
 import { PLANES } from "../../src/planes.mjs";
 import "./landing.css";
 
@@ -30,7 +32,6 @@ const escenas = [
   { id: "corte", w: 926, h: 660, title: "Cierra con cuentas claras.", word: "Corte", desc: "Anota el fondo, las entradas y las salidas de cada turno. Al cerrar cuentas el efectivo y sabes al momento si sobra o falta.", points: ["El cajero cuenta sin ver cuánto debería haber"], agent: "planificador_campanas", chips: [[Coins, "Sobran $258"]], alt: "Corte de caja: debe haber $1,242, se contaron $1,500 y sobran $258" }
 ];
 const lineas = [["Inventario al día.", "planificador_operaciones"], ["Pedidos por WhatsApp.", "ventas_conversion"], ["Cajeros con permisos.", "analista_financiero"]];
-const crear = "./?vista=acceso&crear";
 const lastStep = propuestas.length * 2 + 1;
 // paso 2i+1 = escribiendo, 2i+2 = mensaje i visible, lastStep = cierre (~9 s en total)
 const stepAt = s => 400 + Math.floor((s - 1) / 2) * 2100 + (s % 2 ? 0 : 900);
@@ -65,8 +66,20 @@ function Propuestas() {
     <footer><small>Ejemplo con una tienda de ropa</small><button type="button" style={{visibility: done ? "visible" : "hidden"}} onClick={() => { setStep(0); setRun(r => r + 1); }}><RotateCcw aria-hidden="true"/>Ver otra vez</button></footer>
   </div>;
 }
+// Gorro de temporada: del 1 de diciembre al 6 de enero.
+const hoy = new Date();
+const conGorro = hoy.getMonth() === 11 || (hoy.getMonth() === 0 && hoy.getDate() <= 6);
+function Gorro() {
+  // El viewBox es el recorte de la mascota dentro de su imagen, así el dibujo usa las mismas coordenadas.
+  return <svg className="cfGorro" viewBox="405 143 725 692" aria-hidden="true">
+    <path fill="#e0263b" d="M604 306C634 166 756 62 900 62c132 2 232 80 254 206l-48 8c-14-44-30-66-54-78 12 46 12 92-2 138Q815 214 604 306Z"/>
+    <path fill="#b3162b" d="M1052 198c12 46 12 92-2 138l-52-28c30-36 46-70 54-110Zm0 0c-22-14-48-18-80-12 62-40 128 0 152 88l-18 2c-14-44-30-66-54-78Z"/>
+    <g fill="none" strokeLinecap="round"><path stroke="#c3d2f6" strokeWidth="88" d="M600 322Q815 204 1042 340"/><path stroke="#fff" strokeWidth="74" d="M600 319Q815 201 1042 337"/></g>
+    <circle cx="1142" cy="286" r="50" fill="#c3d2f6"/><circle cx="1141" cy="283" r="43" fill="#fff"/>
+  </svg>;
+}
 function Mascot({className = "", alt = "", ...rest}) {
-  return <span className={"cfMascot " + className} {...rest}><img src={mascot} alt={alt}/></span>;
+  return <span className={"cfMascot " + className} {...rest}><img src={mascot} alt={alt}/>{conGorro && <Gorro/>}</span>;
 }
 function Brand() {
   return <a href="#inicio" className="cfBrand" aria-label="CrewFlow, inicio"><Mascot/>CrewFlow</a>;
@@ -89,15 +102,15 @@ function Hero() {
       <Agent id="planificador_campanas" className="cfHorn"/><Agent id="analista_financiero" className="cfCalc"/>
     </div>
     <div className="cfHeroFoot">
-      <div className="cfStart"><a className="cfCta" href={crear}>Crear mi tienda<ArrowRight size={19}/></a><p>14 días de prueba</p></div>
+      <div className="cfStart"><a className="cfCta" href="#dinamica">Mándanos mensaje<ArrowRight size={19}/></a><p>Con la palabra CAJA</p></div>
       <div className="cfTry"><p>Prueba sin registro</p><div className="cfButtons">{stores.map(({type,href,icon:Icon})=><a href={href} key={type}><Icon size={17}/>{type}<ArrowUpRight size={16}/></a>)}</div></div>
     </div>
   </section>;
 }
 function Strip() {
   return <header className="cfStrip"><Brand/>
-    <nav className="cfLinks" aria-label="Explorar CrewFlow"><a href="#equipo">El equipo</a><a href="#funciones">Qué hace</a><a href="#demos">Pruébala</a><a href="#precios">Precios</a></nav>
-    <nav className="cfStripAccount" aria-label="Acceso"><a href="./?vista=acceso">Entrar</a><a href={crear}>Crear mi tienda</a></nav>
+    <nav className="cfLinks" aria-label="Explorar CrewFlow"><a href="#equipo">El equipo</a><a href="#funciones">Qué hace</a><a href="#demos">Pruébala</a><a href="#dinamica">Cuéntanos</a><a href="#precios">Precios</a></nav>
+    <nav className="cfStripAccount" aria-label="Acceso"><a href="./?vista=acceso">Entrar</a><a href="#dinamica">Mándanos mensaje</a></nav>
   </header>;
 }
 /**
@@ -187,21 +200,49 @@ function Demos() {
   return <section className="cfDemos" id="demos"><h2 data-r="">Entra a la tienda.</h2><p className="cfLead" data-r="" style={{"--d": ".15s"}}>Dos negocios de ejemplo con productos, ventas e inventario. Úsalos sin cuenta: nada se guarda.</p>
     <div className="cfStores">{stores.map(({type,name,href,image,desc},i)=><div key={name} data-r="" style={{"--y": "110px", "--d": i * .18 + "s"}}><a href={href}><span>{type}</span><img loading="lazy" src={portrait(image)} alt=""/><h3>{name}</h3><p>{desc}</p><strong>Abrir demo <ArrowRight/></strong></a></div>)}</div></section>;
 }
+function Dinamica() {
+  const [problema, setProblema] = useState(null);
+  const [giro, setGiro] = useState(null);
+  const mensaje = problema && giro && mensajeCaja(giro, problema);
+  return <section className="cfSueno" id="dinamica" aria-labelledby="cfSuenoTitulo"><h2 id="cfSuenoTitulo" data-r="">¿Qué te quita el sueño?</h2><p className="cfLead" data-r="" style={{"--d": ".15s"}}>Elige tu problema, dinos qué vendes y te dejamos el mensaje escrito.</p>
+    <fieldset className="cfProblemas"><legend>1. Elige tu problema</legend><div>{PROBLEMAS.map((p,i)=><div key={p.nombre} data-r="" style={{"--y": "90px", "--d": i * .14 + "s"}}>
+      <label><input type="radio" name="problema" checked={problema === p} onChange={()=>setProblema(p)}/><img src={portrait(p.retrato)} alt=""/><b>{p.texto}</b></label></div>)}</div>
+    </fieldset>
+    <div className="cfPlatica">
+      <div data-r="">
+        <div className="cfResponde" aria-live="polite">{problema
+          ? <><img key={problema.nombre} src={portrait(problema.retrato)} alt=""/><p><b>{problema.nombre}</b>{problema.respuesta}</p></>
+          : <p>Elige uno y te contesta quien lo resuelve.</p>}</div>
+        <fieldset className="cfGiros"><legend>2. ¿Qué vendes?</legend><div>{Object.keys(GIROS).map(g=>
+          <label key={g}><input type="radio" name="giro" checked={giro === g} onChange={()=>setGiro(g)}/>{g}</label>)}</div>
+        </fieldset>
+      </div>
+      <div className="cfEnviar" data-r="" style={{"--d": ".18s"}}><h3>3. Manda tu mensaje</h3>
+        <p className={mensaje ? "cfMio" : "cfMio vacio"} aria-live="polite">{mensaje || "Aquí aparece tu mensaje, ya escrito."}</p>
+        {mensaje && <>
+          {ES_INSTAGRAM && <small>Copiamos tu mensaje: solo pégalo en el chat.</small>}
+          <BotonMensaje className="cfCta" mensaje={mensaje}>Mandar mensaje<ArrowRight size={19}/></BotonMensaje>
+          <a className="cfPerfil" href={PERFIL} target="_blank" rel="noreferrer">@{INSTAGRAM}</a>
+        </>}
+      </div>
+    </div>
+  </section>;
+}
 const retratoPlan = { basico: "ventas_conversion", plus: "analista_financiero" };
 const paraQuien = { basico: "Para cobrar, llevar tu inventario y recibir propuestas de tu equipo.", plus: "Para quien le pregunta seguido a su equipo y quiere registrar ventas con una foto o dictándolas." };
 function Precios() {
-  return <section className="cfPrices" id="precios"><h2 data-r="">Elige tu plan.</h2><p className="cfLead" data-r="" style={{"--d": ".15s"}}>Los dos incluyen la caja, el inventario y tu equipo. Empiezas con 14 días de prueba.</p>
-    <div className="cfPlans">{Object.entries(PLANES).map(([id,{nombre,precio,puntos}],i)=><article key={id} className={"cfPlan cfPlan-" + id} data-r="" style={{"--y": "110px", "--d": i * .18 + "s"}}>
+  return <section className="cfPrices" id="precios"><h2 data-r="">Elige tu plan.</h2><p className="cfLead" data-r="" style={{"--d": ".15s"}}>Los dos incluyen la caja, el inventario y tu equipo.</p>
+    <div className="cfPlans">{Object.entries(PLANES).map(([id,plan],i)=><article key={id} className={"cfPlan cfPlan-" + id} data-r="" style={{"--y": "110px", "--d": i * .18 + "s"}}>
       <Agent id={retratoPlan[id]} className="cfPlanCrew" data-r="" style={{"--y": "50px", "--d": .6 + i * .18 + "s"}} loading="lazy"/>
-      <h3>{nombre}</h3><p className="cfFor">{paraQuien[id]}</p><p className="cfPrice"><b>${precio}</b> al mes, IVA incluido</p>
-      <ul>{puntos.map((t,n)=><li key={t} data-r="" style={{"--y": "18px", "--d": .45 + i * .18 + n * .09 + "s"}}><Check aria-hidden="true"/>{t}</li>)}</ul>
-      <a className="cfCta" href={crear} aria-label={"Crear mi tienda, plan " + nombre}>Crear mi tienda<ArrowRight size={19}/></a>
+      <h3>{plan.nombre}</h3><p className="cfFor">{paraQuien[id]}</p><p className="cfPrice"><b>${plan.precio}</b> al mes, IVA incluido</p>
+      <ul>{plan.puntos.map((t,n)=><li key={t} data-r="" style={{"--y": "18px", "--d": .45 + i * .18 + n * .09 + "s"}}><Check aria-hidden="true"/>{t}</li>)}</ul>
+      <BotonMensaje className="cfCta" mensaje={mensajePlan(plan)}>Mándanos mensaje<ArrowRight size={19} role="img" aria-label={", plan " + plan.nombre}/></BotonMensaje>
     </article>)}</div>
   </section>;
 }
 function Cierre() {
   return <section className="cfClose" aria-labelledby="cfCloseTitle">
-    <div><h2 id="cfCloseTitle" data-r="">Abre tu caja hoy.</h2><p data-r="" style={{"--d": ".1s"}}>CrewFlow está hecho para negocios pequeños, con poco tiempo y recursos. Crea tu cuenta, trae tus productos y haz tu primera venta.</p><div className="cfStart" data-r="" style={{"--d": ".2s"}}><a className="cfCta" href={crear}>Crear mi tienda<ArrowRight size={19}/></a><p>14 días de prueba</p></div></div>
+    <div><h2 id="cfCloseTitle" data-r="">Abre tu caja hoy.</h2><p data-r="" style={{"--d": ".1s"}}>CrewFlow está hecho para negocios pequeños, con poco tiempo y recursos. Mándanos la palabra CAJA, nos pasas tu lista de productos y te dejamos tu negocio configurado.</p><div className="cfStart" data-r="" style={{"--d": ".2s"}}><BotonMensaje className="cfCta">Mándanos mensaje<ArrowRight size={19}/></BotonMensaje></div></div>
     <div className="cfWord cfCloseWord" aria-hidden="true">CrewFlow</div>
     <div className="cfCloseCrew" aria-hidden="true"><Mascot data-r="" style={{"--y": "140px", "--d": ".2s"}}/><Agent id="ventas_conversion" className="cfCloseA" data-r="" style={{"--x": "-60px", "--d": ".7s"}}/><Agent id="planificador_operaciones" className="cfCloseB" data-r="" style={{"--x": "60px", "--d": ".9s"}}/></div>
   </section>;
@@ -209,6 +250,6 @@ function Cierre() {
 export default function Landing() {
   const raiz = useRef(null);
   const paso = useRecorrido(raiz);
-  return <main className="cfLanding" ref={raiz}><Hero/><Strip/><Mission/><Equipo/><Recorrido paso={paso}/><Lineas/><Demos/><Precios/><Cierre/>
+  return <main className="cfLanding" ref={raiz}><Hero/><Strip/><Mission/><Equipo/><Recorrido paso={paso}/><Lineas/><Demos/><Dinamica/><Precios/><Cierre/>
     <footer className="cfFooter"><Brand/><a href="./?vista=acceso">Entrar</a></footer></main>;
 }
